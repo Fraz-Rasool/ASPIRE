@@ -1,0 +1,21 @@
+{
+  "purpose": "Evidence review set for ASPIRE retrieval. 5 questions per domain plus the SRS negative scenario. 'on_topic' is a rough automatic check only; the team's y/n judgements in the exported CSV are the real measure (SRS target: evidence relevance >= 80%).",
+  "questions": [
+    {"id": "C1", "scenario": "TS-03", "domain": "Cosmetics", "text": "premium fragrance brand launch in Pakistan", "on_topic": "perfume|fragrance|scent|attar|ittar|oud|cologne"},
+    {"id": "C2", "domain": "Cosmetics", "text": "skincare product demand and prices in Pakistan", "on_topic": "skin|cream|sunscreen|serum|lotion|cosmetic"},
+    {"id": "C3", "domain": "Cosmetics", "text": "cosmetics regulation and mercury in beauty creams in Pakistan", "on_topic": "mercury|regulat|drap|\bban|toxic|standard"},
+    {"id": "C4", "domain": "Cosmetics", "text": "international beauty brands entering the Pakistani market", "on_topic": "brand|launch|enter|distribut|partner|retail"},
+    {"id": "C5", "domain": "Cosmetics", "text": "global fragrance market growth and consumer trends", "on_topic": "fragrance|perfume|scent"},
+    {"id": "T1", "scenario": "TS-02", "domain": "Technology", "text": "AI invoicing software for small shops in Pakistan", "on_topic": "invoic|software|saas|fintech|digital payment|small business|\bsmes?\b|accounting|retailer"},
+    {"id": "T2", "domain": "Technology", "text": "software startup funding and adoption in Pakistan", "on_topic": "saas|software|startup|funding|fintech|raise|investor|venture"},
+    {"id": "T3", "domain": "Technology", "text": "cybersecurity threats facing small businesses", "on_topic": "cyber|ransomware|phishing|attack|breach|threat|malware"},
+    {"id": "T4", "domain": "Technology", "text": "smartphone prices and launches in Pakistan", "on_topic": "smartphone|phone|mobile|iphone|android|samsung|xiaomi|vivo|oppo|infinix|tecno"},
+    {"id": "T5", "domain": "Technology", "text": "generative AI adoption by businesses", "on_topic": "\bai\b|artificial intelligence|generative|machine learning|llm"},
+    {"id": "F1", "scenario": "TS-01", "domain": "Food and Beverages", "text": "opening a bakery branch in Rawalpindi: costs, demand and competition", "on_topic": "baker|food outlet|restaurant|flour|wheat|food price|food business|sweets"},
+    {"id": "F2", "domain": "Food and Beverages", "text": "wheat and flour prices in Pakistan", "on_topic": "wheat|flour|atta"},
+    {"id": "F3", "domain": "Food and Beverages", "text": "packaged and processed food industry growth in Pakistan", "on_topic": "packaged|processed|food industry|fmcg|food processing|manufactur"},
+    {"id": "F4", "domain": "Food and Beverages", "text": "beverage and soft drink market trends", "on_topic": "beverage|drink|juice|soda|\btea\b|coffee|water"},
+    {"id": "F5", "domain": "Food and Beverages", "text": "food safety rules for restaurants and bakeries in Punjab", "on_topic": "food authority|food safety|hygiene|restaurant|licen|punjab|adulterat"},
+    {"id": "N1", "scenario": "TS-04", "domain": "", "text": "opening a snow equipment and ski gear shop in Karachi", "on_topic": "\bsnow\b|\bski", "expect_limited": true}
+  ]
+}

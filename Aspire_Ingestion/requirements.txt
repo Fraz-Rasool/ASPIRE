@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+chromadb
+sentence-transformers
+pandas
+pyarrow
+openpyxl
+feedparser
+httpx
+python-multipart
+pytest
+pyyaml
+pymupdf
+trafilatura

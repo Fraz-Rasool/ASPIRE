@@ -1,0 +1,137 @@
+{
+ "id": "AspireWF02LocalF",
+ "name": "WF-2 Local Files",
+ "nodes": [
+  {
+   "id": "manual-trigger",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "local-sources",
+   "name": "Local sources",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    0
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "http://host.docker.internal:8000/api/sources?kind=LOCAL_FILE",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "select-parsable-files",
+   "name": "Select parsable files",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    500,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Every enabled local dataset file: PDFs, tables (csv/xlsx/parquet/json/tsv/dat), README/text files and the\n// PBS price table. Re-running is safe: the backend skips files it already has.\nreturn $input.all().map(i => i.json).filter(s => s.local_path)\n  .map(s => ({ json: { source_id: s.source_id, mode: 'file' } }));"
+   }
+  },
+  {
+   "id": "queue-ingestion",
+   "name": "Queue ingestion",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    750,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/ingest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000,
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 200
+      }
+     }
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Local sources",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Local sources": {
+   "main": [
+    [
+     {
+      "node": "Select parsable files",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Select parsable files": {
+   "main": [
+    [
+     {
+      "node": "Queue ingestion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": true,
+  "errorWorkflow": "AspireWFEErrors0"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": true
+ },
+ "tags": []
+}

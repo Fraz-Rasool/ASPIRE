@@ -1,0 +1,276 @@
+{
+ "id": "AspireWF1ARssCol",
+ "name": "WF-1A RSS Collector",
+ "nodes": [
+  {
+   "id": "manual-trigger",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "every-hour",
+   "name": "Every hour",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "hours",
+       "hoursInterval": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "due-live_rss-sources",
+   "name": "Due LIVE_RSS sources",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    100
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "http://host.docker.internal:8000/api/sources/due?kind=LIVE_RSS",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "fetch-feed",
+   "name": "Fetch feed",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    500,
+    100
+   ],
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "timeout": 60000,
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 1000
+      }
+     },
+     "response": {
+      "response": {
+       "responseFormat": "text",
+       "outputPropertyName": "data"
+      }
+     },
+     "redirect": {
+      "redirect": {
+       "maxRedirects": 5
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "User-Agent",
+       "value": "ASPIRE-FYP-research/1.0 (academic project)"
+      }
+     ]
+    }
+   },
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "wrap-for-backend",
+   "name": "Wrap for backend",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// The backend parses the feed (feedparser), keeps the fullest text and applies the relevance gate.\nreturn $input.all().map((item, i) => {\n  const src = $('Due LIVE_RSS sources').itemMatching(i).json;\n  return { json: { source_id: src.source_id, mode: 'feed', items: [{ url: src.url, xml: String(item.json.data || '') }] } };\n});"
+   }
+  },
+  {
+   "id": "queue-ingestion",
+   "name": "Queue ingestion",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/ingest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 120000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "fetch-failed",
+   "name": "Fetch failed",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    220
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// A source could not be fetched: record it (the report flags sources failing 3 times in a row).\nreturn $input.all().map((item, i) => {\n  const src = $('Due LIVE_RSS sources').itemMatching(i).json;\n  const e = item.json.error || item.json;\n  const msg = (e && (e.message || e.description)) || JSON.stringify(e).slice(0, 300);\n  return { json: { source_id: src.source_id, status: 'failed', error: String(msg).slice(0, 300) } };\n});"
+   }
+  },
+  {
+   "id": "record-failure",
+   "name": "Record failure",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    220
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/collect-log",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Due LIVE_RSS sources",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Every hour": {
+   "main": [
+    [
+     {
+      "node": "Due LIVE_RSS sources",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due LIVE_RSS sources": {
+   "main": [
+    [
+     {
+      "node": "Fetch feed",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch feed": {
+   "main": [
+    [
+     {
+      "node": "Wrap for backend",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Fetch failed",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Wrap for backend": {
+   "main": [
+    [
+     {
+      "node": "Queue ingestion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch failed": {
+   "main": [
+    [
+     {
+      "node": "Record failure",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": true,
+  "errorWorkflow": "AspireWFEErrors0"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": true
+ },
+ "tags": []
+}

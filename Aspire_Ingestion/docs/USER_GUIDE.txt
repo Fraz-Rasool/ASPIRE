@@ -1,0 +1,277 @@
+ASPIRE INGESTION PILOT
+Implemented 6 December 2026
+
+LOCATION AND SERVICES
+This project lives beside Aspire Dataset. No raw dataset files are modified.
+n8n: http://localhost:5680
+Backend API documentation: http://localhost:8000/docs
+Backend status: http://localhost:8000/health
+PostgreSQL: localhost:5433, database aspire, user aspire.
+Secrets are in .env. Do not share .env or generated n8n workflow JSON files:
+the workflow files contain the locally generated ingestion API key.
+
+START AFTER A REBOOT
+Start Docker Desktop. Open PowerShell in this project directory and run:
+  .\Start-ASPIRE.ps1
+Keep that terminal running. Run only one backend worker process at a time.
+The supplied Compose configuration starts PostgreSQL and n8n; Python runs
+in the project virtual environment on this Windows host. This avoids
+downloading a second copy of the locally cached embedding model into Docker.
+Do not use uvicorn --workers greater than 1 with this pilot worker.
+
+REGISTRY
+Edit registry/ASPIRE_Dataset1_Source_Inventory.xlsx, Master Registry sheet.
+The original four inventory sheets are preserved. There are initially
+236 source entries: local data/report files, live sources, and URL candidates.
+Keep source_id stable when updating a source. sha256 describes a file version.
+Source paths are relative to Aspire Dataset and use forward slashes.
+Review a source before enabling it. Synthetic/unverified sources and sources
+whose license_status is pending_review cannot enter the evidence index.
+academic_pilot means explicitly scoped academic testing, not a publisher's
+licence grant or permission for commercial use or redistribution.
+The JSON seed is an initial build input; normal operation reads the workbook.
+bootstrap.py regenerates seeds/workflow files only. Do not rerun the workbook
+builder over an existing Master Registry; it is a one-time setup script.
+
+N8N WORKFLOWS (Phase 3: registry-driven data layer)
+n8n collects the data and the backend decides what to keep and processes it. The registry decides which
+sources are collected and how often (enabled, license_status, refresh_hours), through
+GET /api/sources/due. To add or stop a source, edit the registry and run WF-0. Do not edit the workflows.
+
+  WF-0  Registry Sync      daily 06:00   workbook -> backend sources table
+  WF-1A RSS Collector      every hour    due LIVE_RSS feeds: fetch the XML, backend parses it (mode=feed)
+  WF-1B API Collector      every 6 h     due LIVE_API sources: fetch JSON, backend maps it (api_adapters.py)
+  WF-1C Remote Files       daily 05:00   due REMOTE_FILE sources: download PDF/HTML (mode=remote_file)
+  WF-1D Web Pages          every 12 h    due LIVE_WEB sources: a single page, or a listing page whose
+                                         article links match link_pattern (max_links per run)
+  WF-2  Local Files        manual        registered local PDFs and the PBS price CSV
+  WF-4  Source Health      daily 07:00   reachability of enabled sources
+  WF-5  Daily Report       daily 08:00   failed jobs, failing sources, coverage -> alert
+  WF-E  Error Alerts       any workflow error -> backend alert log (Use-ASPIRE.ps1 -Action Alerts)
+
+A source is collected only when all of these hold:
+  - enabled=true
+  - evidence_category is not synthetic or unverified
+  - license_status is approved_summary or academic_pilot
+URLs with {QUERY}, {API_KEY} or {INDICATOR} placeholders are reported as needs_configuration until someone
+enters a real URL. {START}/{END} are filled with the last 7 days. Bulk files (.csv.gz, .zip, ...) are
+reported as needs_mapping. LIVE_WEB and REMOTE_FILE pages are fetched only where robots.txt allows, and
+n8n waits 3 s between pages.
+
+Registry columns added in Phase 3:
+  link_pattern  for LIVE_WEB listing pages: regular expression for article URLs, e.g. /news/20\d\d/
+                (empty = the page itself is the document)
+  max_links     new article links per run (default 15)
+
+Install or update the workflows (backend and n8n running):
+  .\Use-ASPIRE.ps1 -Action SetupN8n
+This command:
+  - creates the n8n credential "ASPIRE API key" from .env
+  - imports n8n/WF-*.json (the IDs are fixed, so re-running updates the workflows)
+  - activates the schedules and restarts n8n
+The workflow JSON files no longer contain the API key. The old pilot files in n8n/legacy_pilot still
+contain the key, so do not share them, and archive the old pilot workflows in the n8n UI.
+To regenerate the JSON (for example for a different backend URL):
+  .\.venv\Scripts\python.exe n8n\build_workflows.py --backend http://host.docker.internal:8000
+
+Run every workflow once and wait for the backend jobs:
+  .\Use-ASPIRE.ps1 -Action RunWorkflows
+See what happened:
+  .\Use-ASPIRE.ps1 -Action Report             jobs, documents per domain vs the 100-300 target, problem sources
+  .\Use-ASPIRE.ps1 -Action Alerts             workflow errors and daily report warnings
+  .\Use-ASPIRE.ps1 -Action Due -Kind LIVE_API which sources a collector would fetch
+
+If the n8n welcome page asks you to create the local owner account, finish that yourself to edit
+workflows in the browser. The workflows reach the backend at host.docker.internal:8000. Never copy
+Windows paths into Linux-container file paths.
+
+USING THE API
+Read ASPIRE_API_KEY from your local .env and supply it in X-API-Key.
+POST /api/registry/sync updates source records.
+GET /api/sources lists enabled sources; enabled=false lists all sources.
+POST /api/ingest accepts source_id plus items, or mode=file for a registered
+local PDF/table. Returns HTTP 202 and a durable job_id. GET /api/jobs/job_id
+shows completion/failure; an accepted request is not proof of processing.
+POST /api/retrieve accepts text, domain, geography, top_k, and
+include_background. Domain values: Cosmetics, Technology, Food and Beverages.
+For old sector reports use include_background=true deliberately. By default
+unknown dates and evidence older than 365 days are excluded from retrieval.
+Embeddings: local BAAI/bge-base-en-v1.5 (768 dimensions, reads 512 tokens) by
+default. Set EMBEDDING_PROVIDER=openai and OPENAI_API_KEY in .env to use the
+SRS model text-embedding-3-small instead (separate collection; reprocess after).
+Record whichever is used in the SRS. Chunks are ~450 tokens with 60 overlap,
+packed by whole sentences and never crossing a PDF section.
+Results include source, page, similarity, distinct document count and the
+SRS limited-evidence confidence cap. Similarity is not business confidence.
+
+NUMERICAL DATA AND LIMITATIONS
+GET /api/observations?metric=Wheat returns item price observations with the
+source row, period, city and original values. These are provisional reported
+prices, not CPI index levels or validated current costs. The compiled CPI
+schema needs reconciliation against PBS before quantitative business claims.
+Exact duplicate rows are dropped in processing; source CSVs remain unchanged.
+Other table formats are registered but disabled until source-specific mappings
+are implemented and reviewed. They are not silently embedded as raw rows.
+PDF tables are not yet a trusted numerical extraction path. Page text can be
+retrieved, but table figures need independent validation before SQL loading.
+Scanned PDFs return an explicit OCR-required error. No OCR engine is installed.
+Full article text: feeds that include it (Tribune, ProPakistani, Dawn) are used
+automatically. Fetching article pages is OFF for every source until the team
+sets fulltext_allowed=true in the Master Registry after checking that
+publisher's terms. Fetches respect robots.txt and wait 3 s per site.
+Geography classification is a keyword heuristic (word boundaries, Indian city
+names excluded), not a validated classifier. Near-duplicate headlines (token
+overlap >= 0.8 within 14 days) are skipped.
+
+SNAPSHOTS AND EVALUATION
+After jobs finish, POST /api/snapshots/kb_pilot_v5 creates a fixed pilot export
+of SQL records, raw input snapshots, vectors, workbook and a checksum manifest.
+It rejects active jobs and reusing an existing snapshot name.
+runtime/pilot_report.json records real jobs, scenario retrieval and coverage
+gaps. A pilot snapshot is NOT the final FYP evaluation knowledge base.
+Prepare the separate 150 reviewed business cases, improve local evidence,
+validate numeric mappings, add measured retrieval acceptance criteria, then
+freeze a new final evaluation version. Do not embed benchmark answers.
+
+TESTS
+  .\.venv\Scripts\python.exe -m pytest -q test_pipeline.py
+Live pilot verification, once per snapshot name:
+  .\.venv\Scripts\python.exe pilot_check.py
+Do not rerun this script unchanged if kb_pilot_v5 already exists; snapshot
+creation intentionally refuses to overwrite frozen evaluation artifacts.
+
+REVIEW COMMANDS
+  .\Use-ASPIRE.ps1 -Action Sync
+  .\Use-ASPIRE.ps1 -Action PDFs
+  .\Use-ASPIRE.ps1 -Action Tables
+  .\Use-ASPIRE.ps1 -Action Jobs
+  .\Use-ASPIRE.ps1 -Action Query -Domain Cosmetics -Text "premium fragrance brand Pakistan"
+  .\Use-ASPIRE.ps1 -Action Prices -Text Wheat
+Prices displays provisional rows for human review only. The observations API
+excludes these by default unless include_provisional=true is supplied. Neither
+the currency/unit nor the relationship of Average Price to city Value has been
+validated. City labels are retained as original source fields, not inferred
+geographies. Earlier kb_pilot_v1 through v4 snapshots are diagnostic history.
+The current frozen pilot is kb_pilot_v5; it is not a final evaluation dataset.
+
+PHASE 1 AND 2 CHANGES (pipeline chunk450-v4, collection aspire_chunk450-v4)
+Phase 1 - trustworthy results
+  quality.py: boilerplate removal, word-boundary geography, publisher_country
+  separate from evidence geography, subdomain + data_type tags, PDF noise chunks.
+  Relevance gate before storing: keywords + similarity to 12 subdomain
+  descriptions; trade feeds, Google News search feeds and cross-domain feeds
+  have different thresholds. Rejected items: runtime/rejected/<date>.jsonl
+  (.\Use-ASPIRE.ps1 -Action Rejected).
+  Retrieval: vector + BM25 keyword search fused, then a cross-encoder reranker
+  (cross-encoder/ms-marco-MiniLM-L-6-v2). Only chunks above the reranker
+  threshold (RERANK_MIN, default 0.004) are evidence; BR-10 counts those.
+  Google News registry queries now require the topic word in the headline.
+Phase 2 - better extraction
+  extract.py: PyMuPDF layout parsing, running header/footer removal,
+  de-hyphenation, heading paths, tables as markdown chunks (chunk_kind=table),
+  scanned pages reported for OCR. trafilatura for article pages / mode=html.
+  Each chunk starts with a context header, e.g.
+  [Cosmetics > Perfumes & Fragrances | Pakistan | Dawn | 2026-11-02].
+
+AFTER COPYING THESE FILES TO THE ASPIRE LAPTOP (one time)
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  In .env set: EMBEDDING_MODEL=BAAI/bge-base-en-v1.5
+  .\.venv\Scripts\python.exe download_models.py     (needs internet once)
+  Start the backend (.\Start-ASPIRE.ps1), then in a second window:
+  .\Use-ASPIRE.ps1 -Action Sync
+  .\Use-ASPIRE.ps1 -Action Reprocess    (rebuilds the new collection from stored raw items)
+  .\Use-ASPIRE.ps1 -Action Review       (runs the 16 review questions, writes a CSV)
+  Install the Phase 3 workflows: .\Use-ASPIRE.ps1 -Action SetupN8n (replaces the RSS pilot).
+
+EVIDENCE REVIEW
+  review/review_set.json holds 5 questions per domain plus SRS TS-04.
+  .\Use-ASPIRE.ps1 -Action Review [-Background] writes review/runs/<time>.csv.
+  Mark the 'relevant' column y/n, then:
+  .\.venv\Scripts\python.exe evaluate.py --score review\runs\<file>.csv
+  SRS target: evidence relevance >= 80%.
+
+PHASE 4: COVERAGE AND OPERATIONS
+  Step-by-step first run on the n8n laptop: RUN_ON_FRIENDS_LAPTOP.md.
+  Sources: 88 enabled, made up of 57 RSS feeds, 25 APIs and 6 local files.
+    - Feeds were checked on 2026-12-06 (HTTP 200 and items present).
+    - They are marked license_status=academic_pilot: FYP testing only, summaries/records only,
+      fulltext_allowed=false.
+    - Still off:
+        broken feeds (403/404, arXiv)
+        the SaaStr feed (no posts since 2021)
+        Product Hunt (needs a GraphQL token)
+        Kaggle (needs a login)
+        Wikipedia Pageviews (Wikimedia requires a real contact URL/email in the User-Agent)
+        PBS CPI SDMX XML
+  API keys: USDA_API_KEY and OPENALEX_API_KEY are kept in .env only.
+    - A registry URL writes {API_KEY} and the backend fills it in.
+    - The backend removes api_key/key/token parameters from every URL it stores.
+    - Another keyed API: put API_KEY_<source id with - as _> in .env.
+  PBS price table, reconciled:
+    - Value is the city price; Average Price is PBS's national 17-city average.
+    - An item-month is 'validated' when the city prices average to the national figure within 6%
+      (PBS_TOLERANCE) and at least 15 cities report; otherwise it is 'needs_review'.
+    - The 2023 file gives 608/612 validated item-months, 51 items and 17 cities.
+    - There are city observations plus a 'Pakistan (17-city average)' observation for each item and month.
+    - /api/observations returns validated rows by default (include_provisional=true shows the rest).
+    - Re-running WF-2 replaces the old unreconciled rows.
+  Backend in Docker: not done on purpose.
+    - The backend image with PyTorch and the models would be 4-5 GB.
+    - It is no faster than the existing .venv.
+    - It would duplicate the model download.
+    - Start-ASPIRE.ps1 still starts Postgres and n8n in Docker and the backend from .venv.
+
+PHASE 5: ALL SOURCES ON, THIS LAPTOP (2026-12-06)
+  The current step-by-step guide is FINAL_GUIDE.md. It covers this laptop, the E: drive only, and your n8n
+  container "n8n". RUN_ON_FRIENDS_LAPTOP.md is kept for reference only.
+  Start: Start-ASPIRE-Local.ps1. It uses SQLite plus ChromaDB in runtime\local, the dataset in ..\Aspire Dataset,
+  and the models in ..\_dev\hf (offline).
+  Registry: all 260 rows are enabled (license_status=academic_pilot).
+    - unverified rows were re-labelled 'secondary research' (PDFs) or 'proxy'
+    - synthetic rows stay 'synthetic' and are left out of search unless include_synthetic=true
+  Local dataset: WF-2 ingests every file (131 registered + 16 extra, registered as FILE-<sha12>).
+    - PDFs: sections and tables
+    - README/text files: documentation
+    - PBS price table: reconciled observations
+    - every other table (csv/tsv/dat/xlsx/parquet/json/jsonl): a dataset profile, i.e. one 'dataset'
+      document with overview, columns, value ranges, top categories, sample rows and sample texts
+  max_items column: caps records per source per run. Defaults are 25 for APIs and 40 for feeds; CISA KEV,
+  NVD and openFDA are capped at 20-25 so they cannot flood Technology.
+  PBS CPI (SDMX XML, IMF ECOFIN format) is now read properly:
+    - 13 monthly CPI indices (all items plus the 12 COICOP groups, 2015-16=100) and their basket weights
+      become validated observations with metric 'CPI index - <group>'.
+    - Two readable tables are indexed: the latest month by group with year-on-year inflation, and the
+      last 24 months of the headline and food indices.
+  Bulk data files (REMOTE_FILE ending in .gz/.csv/...): too big for n8n.
+    - Registry parser_hint 'bulk_csv:<column>~<text>' turns on mode=bulk. WF-1C's second branch queues the URL;
+      the backend streams the file, keeps rows whose <column> contains <text>, saves the subset as
+      runtime\local\bulk\<source_id>.tsv and profiles it.
+    - Open Food Facts (1.5 GB) uses bulk_csv:countries_en~pakistan with refresh_hours=168 (weekly).
+    - A REMOTE_FILE/LIVE_WEB row whose local_path exists in the dataset is 'covered_by_local_copy' and is not
+      downloaded again (for example the Kaggle Sephora reviews_250-500.csv). This is not reported as a problem.
+  Alerts: WF-E was proven on 2026-12-06 with a temporary scheduled workflow that failed on purpose
+    ("ZZ Alert Test (temporary)", now deactivated; archive it in n8n if you like). The alert reached
+    /api/alerts within 2 minutes.
+  Sites behind a Cloudflare bot check (SECP and a few others) answer 403. They are logged as failures and not
+  bypassed.
+  Tests: run each test file on its own with HF_HOME=..\_dev\hf and HF_HUB_OFFLINE=1 (see FINAL_GUIDE.md section 8).
+
+FINAL REBUILD AND EVALUATION (2026-12-06, snapshot kb_pilot_v6)
+  Rebuilt from empty: 261 jobs, 0 failed; 147/147 local files; 1,341 documents; 4,261 chunks; 12,354 observations.
+  Coverage per domain: Cosmetics 297, Food and Beverages 435, Technology 606.
+    - The 30 non-Pakistan Technology feeds and APIs are now capped at max_items=15.
+  Retrieval fixes:
+    - Background chunks (PDFs, dataset profiles) and undated items are filtered BEFORE the top-n candidate cut.
+      The vector pool grew from 60 to 150. Before this, 4,000+ background chunks pushed dated news out of the
+      pool, so F4 (beverages) returned 2 results instead of 8. test_phase4 has a regression test that fails on
+      the old code.
+    - For questions written as "X: a, b and c", the reranker also scores "X" and keeps the higher score.
+      The MS MARCO cross-encoder scores long multi-part questions poorly.
+  Six Google News feeds were added for gaps found in the evaluation:
+    Punjab Food Authority, bakeries, international beauty brands, global fragrance, generative AI adoption,
+    POS/e-invoicing.
+  Evidence relevance:
+    - automatic on-topic rate 0.897
+    - strict provisional labels by Claude 0.748 (review/runs/20261206-093811_final_v6b_provisional_labels.csv)
+    - the team's labels give the official SRS score
+  Snapshots now also copy api_adapters.py. For kb_pilot_v6 the file was added afterwards, with its own .sha256 file.

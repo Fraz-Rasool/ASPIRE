@@ -1,0 +1,452 @@
+{
+ "id": "AspireWF1DWebPag",
+ "name": "WF-1D Web Pages",
+ "nodes": [
+  {
+   "id": "manual-trigger",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "every-12-hours",
+   "name": "Every 12 hours",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "hours",
+       "hoursInterval": 12
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "due-live_web-sources",
+   "name": "Due LIVE_WEB sources",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    100
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "http://host.docker.internal:8000/api/sources/due?kind=LIVE_WEB",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "fetch-page",
+   "name": "Fetch page",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    500,
+    100
+   ],
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "timeout": 60000,
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 3000
+      }
+     },
+     "response": {
+      "response": {
+       "responseFormat": "text",
+       "outputPropertyName": "data"
+      }
+     },
+     "redirect": {
+      "redirect": {
+       "maxRedirects": 5
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "User-Agent",
+       "value": "ASPIRE-FYP-research/1.0 (academic project)"
+      }
+     ]
+    }
+   },
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "single-pages",
+   "name": "Single pages",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    -120
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Sources without link_pattern are single pages (policy page, report page): ingest the page itself.\nconst out = [];\n$input.all().forEach((item, i) => {\n  const src = $('Due LIVE_WEB sources').itemMatching(i).json;\n  if (!src.link_pattern) out.push({ json: { source_id: src.source_id, mode: 'html', items: [{ url: src.url, html: String(item.json.data || '') }] } });\n});\nreturn out;"
+   }
+  },
+  {
+   "id": "queue-single-pages",
+   "name": "Queue single pages",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    -120
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/ingest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 120000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "find-article-links",
+   "name": "Find article links",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    60
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Listing pages: collect links whose URL matches the registry's link_pattern (a regular expression).\nconst out = [];\n$input.all().forEach((item, i) => {\n  const src = $('Due LIVE_WEB sources').itemMatching(i).json;\n  if (!src.link_pattern) return;\n  const re = new RegExp(src.link_pattern, 'i');\n  const urls = new Set();\n  for (const m of String(item.json.data || '').matchAll(/href\\s*=\\s*[\"']([^\"']+)[\"']/gi)) {\n    try { const u = new URL(m[1].replace(/&amp;/g, '&'), src.url); u.hash = ''; if (/^https?:$/.test(u.protocol) && re.test(u.href)) urls.add(u.href); } catch (e) {}\n  }\n  out.push({ json: { source_id: src.source_id, max_links: src.max_links || 15, urls: [...urls] } });\n});\nreturn out;"
+   }
+  },
+  {
+   "id": "keep-new-allowed-links",
+   "name": "Keep new allowed links",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    60
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/web/links",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "fetch-article",
+   "name": "Fetch article",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1250,
+    60
+   ],
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "timeout": 60000,
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 3000
+      }
+     },
+     "response": {
+      "response": {
+       "responseFormat": "text",
+       "outputPropertyName": "data"
+      }
+     },
+     "redirect": {
+      "redirect": {
+       "maxRedirects": 5
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "User-Agent",
+       "value": "ASPIRE-FYP-research/1.0 (academic project)"
+      }
+     ]
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "group-by-source",
+   "name": "Group by source",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1500,
+    60
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// One ingestion job per source with all fetched article pages (failed fetches are skipped).\nconst groups = {};\n$input.all().forEach((item, i) => {\n  const l = $('Keep new allowed links').itemMatching(i).json;\n  if (item.json.error || !item.json.data) return;\n  (groups[l.source_id] = groups[l.source_id] || []).push({ url: l.url, html: String(item.json.data) });\n});\nreturn Object.entries(groups).map(([source_id, items]) => ({ json: { source_id, mode: 'html', items } }));"
+   }
+  },
+  {
+   "id": "queue-articles",
+   "name": "Queue articles",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1750,
+    60
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/ingest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 120000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "fetch-failed",
+   "name": "Fetch failed",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    260
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// A source could not be fetched: record it (the report flags sources failing 3 times in a row).\nreturn $input.all().map((item, i) => {\n  const src = $('Due LIVE_WEB sources').itemMatching(i).json;\n  const e = item.json.error || item.json;\n  const msg = (e && (e.message || e.description)) || JSON.stringify(e).slice(0, 300);\n  return { json: { source_id: src.source_id, status: 'failed', error: String(msg).slice(0, 300) } };\n});"
+   }
+  },
+  {
+   "id": "record-failure",
+   "name": "Record failure",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    260
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/collect-log",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Due LIVE_WEB sources",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Every 12 hours": {
+   "main": [
+    [
+     {
+      "node": "Due LIVE_WEB sources",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due LIVE_WEB sources": {
+   "main": [
+    [
+     {
+      "node": "Fetch page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch page": {
+   "main": [
+    [
+     {
+      "node": "Single pages",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Find article links",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Fetch failed",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Single pages": {
+   "main": [
+    [
+     {
+      "node": "Queue single pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find article links": {
+   "main": [
+    [
+     {
+      "node": "Keep new allowed links",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Keep new allowed links": {
+   "main": [
+    [
+     {
+      "node": "Fetch article",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch article": {
+   "main": [
+    [
+     {
+      "node": "Group by source",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Group by source": {
+   "main": [
+    [
+     {
+      "node": "Queue articles",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch failed": {
+   "main": [
+    [
+     {
+      "node": "Record failure",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": true,
+  "errorWorkflow": "AspireWFEErrors0"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": true
+ },
+ "tags": []
+}

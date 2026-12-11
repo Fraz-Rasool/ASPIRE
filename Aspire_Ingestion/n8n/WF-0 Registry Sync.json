@@ -1,0 +1,99 @@
+{
+ "id": "AspireWF00Regist",
+ "name": "WF-0 Registry Sync",
+ "nodes": [
+  {
+   "id": "manual-trigger",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "daily-06:00",
+   "name": "Daily 06:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "days",
+       "daysInterval": 1,
+       "triggerAtHour": 6
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sync-registry",
+   "name": "Sync registry",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    100
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/registry/sync",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Sync registry",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Daily 06:00": {
+   "main": [
+    [
+     {
+      "node": "Sync registry",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": true,
+  "errorWorkflow": "AspireWFEErrors0"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": true
+ },
+ "tags": []
+}

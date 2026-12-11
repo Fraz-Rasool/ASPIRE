@@ -1,0 +1,376 @@
+{
+ "id": "AspireWF1CRemote",
+ "name": "WF-1C Remote Files",
+ "nodes": [
+  {
+   "id": "manual-trigger",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "daily-05:00",
+   "name": "Daily 05:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "days",
+       "daysInterval": 1,
+       "triggerAtHour": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "due-remote_file-sources",
+   "name": "Due REMOTE_FILE sources",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    100
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "http://host.docker.internal:8000/api/sources/due?kind=REMOTE_FILE",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "download-file",
+   "name": "Download file",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    500,
+    100
+   ],
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "timeout": 180000,
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 3000
+      }
+     },
+     "response": {
+      "response": {
+       "responseFormat": "file",
+       "outputPropertyName": "data"
+      }
+     },
+     "redirect": {
+      "redirect": {
+       "maxRedirects": 5
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "User-Agent",
+       "value": "ASPIRE-FYP-research/1.0 (academic project)"
+      }
+     ]
+    }
+   },
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "wrap-for-backend",
+   "name": "Wrap for backend",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Send the downloaded file as base64. The backend accepts PDF and HTML; other formats are logged as needs_mapping.\nconst out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const src = $('Due REMOTE_FILE sources').itemMatching(i).json;\n  const bin = items[i].binary && items[i].binary.data;\n  if (!bin) continue;\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  out.push({ json: { source_id: src.source_id, mode: 'remote_file', items: [{ url: src.url, content_type: bin.mimeType || '', content_b64: buf.toString('base64') }] } });\n}\nreturn out;"
+   }
+  },
+  {
+   "id": "queue-ingestion",
+   "name": "Queue ingestion",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/ingest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 120000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "fetch-failed",
+   "name": "Fetch failed",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    220
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// A source could not be fetched: record it (the report flags sources failing 3 times in a row).\nreturn $input.all().map((item, i) => {\n  const src = $('Due REMOTE_FILE sources').itemMatching(i).json;\n  const e = item.json.error || item.json;\n  const msg = (e && (e.message || e.description)) || JSON.stringify(e).slice(0, 300);\n  return { json: { source_id: src.source_id, status: 'failed', error: String(msg).slice(0, 300) } };\n});"
+   }
+  },
+  {
+   "id": "record-failure",
+   "name": "Record failure",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    220
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/collect-log",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "due-bulk-data-files",
+   "name": "Due bulk data files",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    450
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "http://host.docker.internal:8000/api/sources/due?kind=REMOTE_FILE&bulk=true",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "wrap-bulk-job",
+   "name": "Wrap bulk job",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    500,
+    450
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Only the URL travels through n8n; the backend downloads and filters the file.\nreturn $input.all().filter(i => i.json.source_id).map(i => ({ json: { source_id: i.json.source_id, mode: 'bulk', items: [{ url: i.json.url }] } }));"
+   }
+  },
+  {
+   "id": "queue-bulk-ingestion",
+   "name": "Queue bulk ingestion",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    750,
+    450
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/ingest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 120000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Due REMOTE_FILE sources",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Due bulk data files",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Daily 05:00": {
+   "main": [
+    [
+     {
+      "node": "Due REMOTE_FILE sources",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Due bulk data files",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due REMOTE_FILE sources": {
+   "main": [
+    [
+     {
+      "node": "Download file",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Download file": {
+   "main": [
+    [
+     {
+      "node": "Wrap for backend",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Fetch failed",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Wrap for backend": {
+   "main": [
+    [
+     {
+      "node": "Queue ingestion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch failed": {
+   "main": [
+    [
+     {
+      "node": "Record failure",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due bulk data files": {
+   "main": [
+    [
+     {
+      "node": "Wrap bulk job",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Wrap bulk job": {
+   "main": [
+    [
+     {
+      "node": "Queue bulk ingestion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": true,
+  "errorWorkflow": "AspireWFEErrors0"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": true
+ },
+ "tags": []
+}

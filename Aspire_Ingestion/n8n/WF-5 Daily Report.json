@@ -1,0 +1,163 @@
+{
+ "id": "AspireWF05Report",
+ "name": "WF-5 Daily Report",
+ "nodes": [
+  {
+   "id": "manual-trigger",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "daily-08:00",
+   "name": "Daily 08:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "days",
+       "daysInterval": 1,
+       "triggerAtHour": 8
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "report-last-24-h",
+   "name": "Report last 24 h",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    250,
+    100
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "http://host.docker.internal:8000/api/report?hours=24",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  },
+  {
+   "id": "needs-attention?",
+   "name": "Needs attention?",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    500,
+    100
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Raise an alert when jobs failed or sources keep failing; coverage below the SRS target is reported as info.\nconst r = $input.first().json;\nconst t = r.totals || {};\nconst problems = (r.problem_sources || []).map(p => `${p.name || p.source_id}: ${p.issues.join(', ')}`);\nconst low = Object.entries(r.coverage || {}).filter(([d, c]) => c.status === 'below_target').map(([d, c]) => `${d} ${c.documents}/${c.target}`);\nif (!t.failed && !problems.length && !low.length) return [];\nconst message = `Last 24 h: ${t.jobs || 0} jobs, ${t.added || 0} documents added, ${t.failed || 0} failed.` +\n  (problems.length ? ` Sources needing attention: ${problems.slice(0, 10).join('; ')}.` : '') +\n  (low.length ? ` Coverage below target: ${low.join('; ')}.` : '');\nreturn [{ json: { workflow: 'WF-5 Daily Report', node: 'Needs attention?', severity: (t.failed || problems.length) ? 'warning' : 'info', message } }];"
+   }
+  },
+  {
+   "id": "save-alert",
+   "name": "Save alert",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    750,
+    100
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:8000/api/alerts",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "AspireApiKey0001",
+     "name": "ASPIRE API key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Report last 24 h",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Daily 08:00": {
+   "main": [
+    [
+     {
+      "node": "Report last 24 h",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Report last 24 h": {
+   "main": [
+    [
+     {
+      "node": "Needs attention?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Needs attention?": {
+   "main": [
+    [
+     {
+      "node": "Save alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": true,
+  "errorWorkflow": "AspireWFEErrors0"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": true
+ },
+ "tags": []
+}
