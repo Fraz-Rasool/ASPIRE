@@ -1,7 +1,7 @@
 """Atomic monthly reservations. A timed-out request stays held for reconciliation."""
 
-from decimal import Decimal
 from datetime import datetime, timezone
+from decimal import Decimal
 
 
 async def reserve(pool, run, call, model, resource, amount, limit):

@@ -122,7 +122,14 @@ def fetch(q: Request):
                 o
                 for o in rows
                 if o["data"].get("mapping_status") == "validated"
-                and (not q.geography or q.geography == o["geography"])
+                and (
+                    not q.geography
+                    or q.geography == o["geography"]
+                    or (
+                        q.geography == "Pakistan"
+                        and o["geography"] == "Pakistan (17-city average)"
+                    )
+                )
                 and str(o["period"])[:10] <= cutoff.date().isoformat()
             ]
             for o in sorted(valid, key=lambda o: str(o["period"]), reverse=True)[:8]:

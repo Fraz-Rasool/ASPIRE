@@ -1,6 +1,6 @@
+from Aspire_Global_RAG import external
 from Aspire_Global_RAG.graph import relevant, row_match
 from Aspire_Global_RAG.planning import interpret
-from Aspire_Global_RAG import external
 from Aspire_Global_RAG.scenario import Scenario
 
 

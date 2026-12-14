@@ -1,10 +1,17 @@
-import hashlib, re
+import asyncio
+import hashlib
+import re
+import time
+from datetime import datetime, timedelta
 from typing import TypedDict
-from langgraph.graph import StateGraph, START, END
-from . import planning, ingestion
+
+from langgraph.graph import END, START, StateGraph
+
+from . import ingestion, planning
 
 
 class State(TypedDict, total=False):
+    deadline: float
     run: str
     scenario: dict
     scope: dict
@@ -77,20 +84,50 @@ async def retrieve(s):
     n = s["round"]
     geo = scope["geography"]
     todo = [i for i in range(len(s["questions"])) if i not in covered] or [0]
+    cutoff = s.get("cutoff", "")
     for i in todo:
+        remaining = s.get("deadline", time.time() + 180) - time.time() - 30
+        if remaining <= 0 and cutoff:
+            trace.append(dict(stage="budget", reason="retrieval time exhausted"))
+            break
         question = s["questions"][i]
         suffix = ["", s["expansion"], " ".join(scope["anchors"]) + " market trends"][n]
         query = (question["query"] + " " + suffix).strip()
-        result = await ingestion.retrieve(
-            query if len(query) >= 3 else s["scenario"]["description"],
-            scope["domain"],
-            geo if scope["hard_geography"] or n == 0 else "",
-            scope["metrics"] if i == 0 else [],
-            background=n == 2,
-        )
+        try:
+            result = await asyncio.wait_for(
+                ingestion.retrieve(
+                    query if len(query) >= 3 else s["scenario"]["description"],
+                    scope["domain"],
+                    geo if scope["hard_geography"] or n == 0 else "",
+                    scope["metrics"] if i == 0 else [],
+                    background=n == 2,
+                ),
+                timeout=max(1, remaining),
+            )
+        except TimeoutError:
+            if not cutoff:
+                raise
+            trace.append(dict(stage="budget", reason="retrieval time exhausted"))
+            break
+        cutoff = result["cutoff"]
         for o in result["observations"]:
-            if not geo or o["geography"] == geo:
-                numbers[o["id"]] = o
+            if (
+                not geo
+                or o["geography"] == geo
+                or (
+                    geo == "Pakistan" and o["geography"] == "Pakistan (17-city average)"
+                )
+            ):
+                since = (
+                    (datetime.fromisoformat(cutoff) - timedelta(days=365))
+                    .date()
+                    .isoformat()
+                )
+                period = str(o["period"])
+                historical = (
+                    not re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", period) or period < since
+                )
+                numbers[o["id"]] = dict(o, background=historical)
         refs = []
         for hit in result["evidence"]:
             m = hit["metadata"]
@@ -164,7 +201,7 @@ async def retrieve(s):
         trace=trace,
         covered=sorted(covered),
         round=n + 1,
-        cutoff=result["cutoff"],
+        cutoff=cutoff,
     )
 
 
@@ -185,7 +222,7 @@ def build(pool, saver, package, external=None):
 
     def route(s):
         if needs_more(s):
-            if s["round"] < 3:
+            if s["round"] < 3 and s["trace"][-1]["stage"] != "budget":
                 return "retrieve"
             if external:
                 return "discover"

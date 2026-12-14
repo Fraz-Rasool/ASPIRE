@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
-from Aspire_Global_RAG.scenario import Scenario, ASSUMPTIONS, CONSTRAINTS
+
+from Aspire_Global_RAG.scenario import ASSUMPTIONS, CONSTRAINTS, Scenario
 
 
 @pytest.mark.parametrize(

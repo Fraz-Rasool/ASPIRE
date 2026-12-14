@@ -1,13 +1,16 @@
 """Shared LLM policy for RAG, agents, debate and judge."""
 
-import asyncio, json, os
+import asyncio
+import json
+import os
 from decimal import Decimal
+
 from .usage import reserve, settle
 
 FREE = [
     ("groq/openai/gpt-oss-120b", "GROQ_API_KEY"),
     ("gemini/gemini-3.5-flash-lite", "GEMINI_API_KEY"),
-    ("openrouter/openai/gpt-oss-120b:free", "OPENROUTER_API_KEY"),
+    ("openrouter/z-ai/glm-5.3:free", "OPENROUTER_API_KEY"),
 ]
 
 

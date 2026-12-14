@@ -1,7 +1,9 @@
 """No ingestion database dependencies cross this boundary."""
 
 import os
+
 import httpx
+
 from . import config as cfg
 
 
@@ -15,7 +17,7 @@ async def retrieve(text, domain="", geography="", metrics=(), background=False):
         include_background=background,
         top_k=8,
     )
-    async with httpx.AsyncClient(timeout=100, trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=150, trust_env=False) as client:
         response = await client.post(
             cfg.INGEST + "/api/evidence",
             json=payload,

@@ -1,12 +1,22 @@
 """Single local worker per process. Database claims are safe across restarts."""
 
-import asyncio, os, sys, uuid, logging
+import asyncio
+import logging
+import os
+import sys
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
+
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
-from . import config as cfg, db, graph, package
-from .scenario import Scenario, ASSUMPTIONS, CONSTRAINTS
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import config as cfg
+from . import db, graph, package
+from .scenario import ASSUMPTIONS, CONSTRAINTS, Scenario
 
 POLICY = dict(
     version=cfg.VERSION,
@@ -61,7 +71,13 @@ async def worker(pool, compiled):
                     result = state.values
                 else:
                     result = await compiled.ainvoke(
-                        None if state.next else dict(run=run, scenario=row["input"]),
+                        None
+                        if state.next
+                        else dict(
+                            run=run,
+                            scenario=row["input"],
+                            deadline=row["deadline"].timestamp(),
+                        ),
                         config,
                     )
                 output = result["output"]
@@ -102,6 +118,19 @@ async def lifespan(app):
 
 
 app = FastAPI(title="ASPIRE Global RAG", lifespan=lifespan)
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+)
+
+
+@app.get("/", include_in_schema=False)
+async def inspector():
+    return FileResponse(Path(__file__).with_name("inspect.html"))
+
+
+@app.get(PREFIX + "/example")
+async def example():
+    return FileResponse(Path(__file__).with_name("examples") / "perfumes.json")
 
 
 @app.get(PREFIX + "/catalog")

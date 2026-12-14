@@ -1,13 +1,17 @@
-import uuid, pytest
+import uuid
+
+import pytest
 from fastapi.testclient import TestClient
-from Aspire_Global_RAG import server, db
+
+from Aspire_Global_RAG import db, server
 
 
 @pytest.mark.skipif(not db.DB, reason="PostgreSQL required")
 def test_run_and_repeat(monkeypatch):
-    from Aspire_Global_RAG import planning, ingestion
-    from Aspire_Global_RAG.evaluate import validate
     import time
+
+    from Aspire_Global_RAG import ingestion, planning
+    from Aspire_Global_RAG.evaluate import validate
 
     async def offline(*args):
         return None

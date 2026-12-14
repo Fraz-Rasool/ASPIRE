@@ -1,11 +1,15 @@
 """Publisher review is local administration, never an LLM decision."""
 
-import argparse, asyncio, sys
+import argparse
+import asyncio
+import sys
 from datetime import datetime, timezone
+
 from psycopg.types.json import Jsonb
+
 from . import db
-from .graph import citation
 from .external import host, passage
+from .graph import citation
 
 
 async def review(pool, publisher, item, scope):

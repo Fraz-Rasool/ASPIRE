@@ -1,6 +1,7 @@
 """Versioned contract shared by the API, examples and review runner."""
 
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 GENERAL = ["Budget", "Market", "Timeline", "Operations"]

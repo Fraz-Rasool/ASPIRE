@@ -1,6 +1,6 @@
 from Aspire_Global_RAG import graph, planning
-from Aspire_Global_RAG.scenario import Scenario
 from Aspire_Global_RAG.config import ROOT
+from Aspire_Global_RAG.scenario import Scenario
 
 
 async def test_negative(monkeypatch):

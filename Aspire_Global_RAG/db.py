@@ -1,14 +1,17 @@
 """One migration entrypoint. Checkpoint storage is isolated by search_path."""
 
-import asyncio, sys
+import asyncio
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from sqlalchemy import create_engine
+
 from .config import DB
 
 

@@ -1,8 +1,12 @@
 """Translate a scenario into evidence needs. Generated language is query-only."""
 
-import json, re
+import json
+import re
+
 from langchain_core.prompts import ChatPromptTemplate
+
 from Aspire_Common.llm_gateway import complete
+
 from . import config as cfg
 from .scenario import ASSUMPTIONS, CONSTRAINTS
 
@@ -151,6 +155,8 @@ async def plan(pool, state):
         cfg.PIN if cfg.EVALUATION_MODE else "",
     )
     base = " ".join([s["title"], scope["geography"]]).strip()
+    if not any(w in s["title"].lower() for w in scope["anchors"]):
+        base += " " + s["description"][:160]
     questions = [dict(query=base, role="ceo", rows=[])]
     for kind in ["assumptions", "constraints"]:
         for row in s[kind]:

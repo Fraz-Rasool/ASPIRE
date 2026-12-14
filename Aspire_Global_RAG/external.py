@@ -1,14 +1,18 @@
 """Bounded public search. Only original page content can be cited."""
 
-from datetime import datetime, timezone, timedelta
+import os
+import re
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
-import os, re
+
 import httpx
+
 from Aspire_Common.usage import reserve, settle
+
 from . import config as cfg
 from .graph import citation, relevant
-from .planning import TOPICS, METRICS
+from .planning import METRICS, TOPICS
 
 
 def public_queries(scope):

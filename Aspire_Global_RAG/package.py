@@ -1,7 +1,8 @@
-from . import config as cfg
-from .scenario import ROLES
-from .planning import role
 from Aspire_Common.usage import report
+
+from . import config as cfg
+from .planning import role
+from .scenario import ROLES
 
 
 def assemble(s, usage):
@@ -21,9 +22,16 @@ def assemble(s, usage):
         or bool(geo and len({h["document_id"] for h in local}) < 3)
     )
     issues = list(scope["issues"])
+    if any(t["stage"] == "budget" for t in s["trace"]):
+        issues.append("Retrieval reached the time limit. Partial coverage only.")
+        limited = True
     if limited:
         issues.append(
             "Insufficient independent, local or on-topic evidence. Do not treat missing data as zero."
+        )
+    if any(o["background"] for o in s["numbers"]):
+        issues.append(
+            "Historical observations are background only. Do not use them as current prices."
         )
     if not s["numbers"]:
         issues.append("No matching validated numeric series.")
