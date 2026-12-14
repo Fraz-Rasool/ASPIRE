@@ -133,6 +133,16 @@ async def discover(pool, s, review):
     queries = public_queries(s["scope"])
     limits = [] if queries else ["No safe public query for this scope."]
     checked = []
+    from .publishers import cached
+
+    async for item in cached(pool, s["scope"]):
+        hits.setdefault(item["id"], item)
+        checked.append(dict(publisher=item["publisher"], accepted=True, cached=True))
+        covered.add(0)
+        if len(checked) >= 6:
+            break
+    if len(checked) >= 3:
+        queries = []
     for i, query in enumerate(queries[:2]):
         pages, error = await search(pool, s["run"], i, query)
         if error:

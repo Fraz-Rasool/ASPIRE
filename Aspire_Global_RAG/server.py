@@ -88,7 +88,12 @@ async def lifespan(app):
         async def deliver(s):
             return await package.package(pool, s)
 
-        compiled = graph.build(pool, saver, deliver)
+        from . import external, publishers
+
+        async def discover(s):
+            return await external.discover(pool, s, publishers.review)
+
+        compiled = graph.build(pool, saver, deliver, discover if cfg.EXTERNAL else None)
         task = asyncio.create_task(worker(pool, compiled))
         app.state.worker = task
         yield
