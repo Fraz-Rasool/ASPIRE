@@ -1,0 +1,18 @@
+_dev/
+.env
+.env.*
+!.env.example
+*.log
+*.dump
+*.db*
+*.sqlite*
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*API*KEY*.txt
+Aspire Dataset/
+**/runtime/
+**/snapshots/
+**/outputs/

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "scenario_id": "SC-001",
+  "title": "Launch a perfume line in Pakistan",
+  "description": "Assess the demand and price competition for an affordable local perfume line in Pakistan before investing in a launch.",
+  "domain": "Cosmetics",
+  "subdomain": "Perfumes",
+  "geography": "Pakistan",
+  "assumptions": [
+    {"id":"a1","label":"Selling Price","value":2500,"currency":"PKR","unit":"bottle"},
+    {"id":"a2","label":"Expected Profit Margin","value":20,"unit":"%"}
+  ],
+  "constraints": [
+    {"id":"c1","label":"Maximum Investment Budget","value":500000,"currency":"PKR"},
+    {"id":"c2","label":"Geographic Restriction","value":"Pakistan"}
+  ]
+}
