@@ -40,14 +40,16 @@ def bm25_search(c,query,where,n,k1=1.5,b=0.75,keep=None):
 state.bm25_search = bm25_search
 
 
-def search(q:state.Query):
- c=state.collection()
+def search(q:state.Query,collection=None,as_of=None,days=365):
+ c=collection if collection is not None else state.collection()
  if c.count()==0:return {'evidence':[],'relevant_chunks':0,'distinct_documents':0,'distinct_publishers':0,'local_documents':0,'limited_evidence':True,'limited_local_evidence':True,'confidence_cap':.6,'retrieval':{'mode':'empty'}}
  where={}
  if q.domain:where['domain']=Q.norm_domain(q.domain)
  if q.geography:where['geography']=q.geography
- cutoff=(datetime.now(timezone.utc)-timedelta(days=365)).isoformat()
+ as_of=as_of or datetime.now(timezone.utc)
+ cutoff=(as_of-timedelta(days=days)).isoformat()
  def recent(m):
+  if m.get('published_at','unknown')!='unknown' and m['published_at']>as_of.isoformat():return False
   if m.get('evidence_category')=='synthetic' and not q.include_synthetic:return False
   return (q.include_background and m.get('background')) or (m.get('published_at','unknown')!='unknown' and m['published_at']>=cutoff)
  # Filter BEFORE taking the top-n: otherwise thousands of background chunks (PDFs, dataset profiles) fill the
