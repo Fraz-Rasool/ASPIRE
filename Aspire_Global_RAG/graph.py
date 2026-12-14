@@ -1,0 +1,160 @@
+import hashlib, re
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+from . import planning, ingestion
+
+
+class State(TypedDict, total=False):
+    run: str
+    scenario: dict
+    scope: dict
+    questions: list
+    expansion: str
+    round: int
+    trace: list
+    hits: list
+    numbers: list
+    covered: list
+    cutoff: str
+    output: dict
+
+
+def matches(text, scope):
+    return any(
+        re.search(r"\b" + re.escape(w) + r"[a-z]*\b", text.lower())
+        for w in scope["anchors"]
+        if w
+    )
+
+
+def citation(text):
+    return hashlib.sha256(" ".join(text.lower().split()).encode()).hexdigest()[:20]
+
+
+def needs_more(s):
+    return (
+        len(s["hits"]) < 3
+        or len(s["covered"]) < len(s["questions"])
+        or len({h["document_id"] for h in s["hits"]}) < 2
+    )
+
+
+async def retrieve(s):
+    scope = s["scope"]
+    hits = {h["id"]: dict(h) for h in s["hits"]}
+    numbers = {o["id"]: o for o in s["numbers"]}
+    trace = list(s["trace"])
+    covered = set(s["covered"])
+    n = s["round"]
+    geo = scope["geography"]
+    todo = [i for i in range(len(s["questions"])) if i not in covered] or [0]
+    for i in todo:
+        question = s["questions"][i]
+        suffix = ["", s["expansion"], " ".join(scope["anchors"]) + " market trends"][n]
+        query = (question["query"] + " " + suffix).strip()
+        result = await ingestion.retrieve(
+            query if len(query) >= 3 else s["scenario"]["description"],
+            scope["domain"],
+            geo if scope["hard_geography"] or n == 0 else "",
+            scope["metrics"] if i == 0 else [],
+            background=n == 2,
+        )
+        for o in result["observations"]:
+            if not geo or o["geography"] == geo:
+                numbers[o["id"]] = o
+        refs = []
+        for hit in result["evidence"]:
+            m = hit["metadata"]
+            text = hit["text"]
+            if not matches(text + " " + m["title"], scope) or (
+                scope["hard_geography"] and m["geography"].casefold() != geo.casefold()
+            ):
+                continue
+            ref = citation(text)
+            if (
+                ref not in hits
+                and sum(h["document_id"] == m["document_id"] for h in hits.values())
+                >= 2
+            ):
+                continue
+            item = hits.setdefault(
+                ref,
+                dict(
+                    id=ref,
+                    text=text,
+                    origin="ingestion",
+                    questions=[],
+                    score=hit["rerank_score"],
+                    **{
+                        k: m.get(k)
+                        for k in [
+                            "document_id",
+                            "publisher",
+                            "title",
+                            "source_id",
+                            "source_url",
+                            "published_at",
+                            "geography",
+                            "background",
+                            "section",
+                            "page",
+                            "rows",
+                        ]
+                    },
+                ),
+            )
+            if i not in item["questions"]:
+                item["questions"] = [*item["questions"], i]
+            refs.append(ref)
+        if any(
+            not hits[r]["background"] and (not geo or hits[r]["geography"] == geo)
+            for r in refs
+        ):
+            covered.add(i)
+        trace.append(
+            dict(
+                stage="retrieve",
+                round=n,
+                query=query,
+                question=i,
+                refs=refs,
+                cutoff=result["cutoff"],
+                method=result["retrieval"],
+            )
+        )
+    return dict(
+        hits=list(hits.values()),
+        numbers=list(numbers.values()),
+        trace=trace,
+        covered=sorted(covered),
+        round=n + 1,
+        cutoff=result["cutoff"],
+    )
+
+
+def build(pool, saver, package, external=None):
+    graph = StateGraph(State)
+
+    async def initialize(state: State):
+        return await planning.plan(pool, state)
+
+    graph.add_node("plan", initialize)
+    graph.add_node("retrieve", retrieve)
+    graph.add_node("package", package)
+    graph.add_edge(START, "plan")
+    graph.add_edge("plan", "retrieve")
+    if external:
+        graph.add_node("discover", external)
+        graph.add_edge("discover", "package")
+
+    def route(s):
+        if needs_more(s):
+            if s["round"] < 3:
+                return "retrieve"
+            if external:
+                return "discover"
+        return "package"
+
+    graph.add_conditional_edges("retrieve", route)
+    graph.add_edge("package", END)
+    return graph.compile(checkpointer=saver)
