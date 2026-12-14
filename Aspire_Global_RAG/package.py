@@ -14,7 +14,8 @@ def assemble(s, usage):
     docs = {h["document_id"] for h in fresh}
     coverage = len(s["covered"]) / len(s["questions"])
     limited = (
-        len(fresh) < 3
+        bool(scope["issues"])
+        or len(fresh) < 3
         or len(docs) < 2
         or coverage < 1
         or bool(geo and len({h["document_id"] for h in local}) < 3)

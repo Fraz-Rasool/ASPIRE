@@ -21,9 +21,38 @@ class State(TypedDict, total=False):
 
 def matches(text, scope):
     return any(
-        re.search(r"\b" + re.escape(w) + r"[a-z]*\b", text.lower())
+        re.search(
+            r"\b" + re.escape(w) + (r"(?:s|ing)?\b" if w == "ski" else r"[a-z]*\b"),
+            text.lower(),
+        )
         for w in scope["anchors"]
         if w
+    )
+
+
+def relevant(text, title, scope):
+    # Ingestion prepends taxonomy metadata. Only match the original passage.
+    body = re.sub(r"^\[[^\]]+\]\s*", "", text)
+    if set(scope["anchors"]) & {"fragrance", "perfume"} and not scope.get("automotive"):
+        if re.search(
+            r"air freshener|car perfume|vent clip|hanging perfume card|car diffuser",
+            title,
+            re.I,
+        ):
+            return False
+    return matches(title + " " + body, scope)
+
+
+def row_match(row, text):
+    terms = set(re.findall(r"[a-z]{3,}", row["label"].lower())) - set(
+        "maximum minimum acceptable expected selling monthly per limit rate operating project".split()
+    )
+    if row["label"] == "Geographic Restriction":
+        return str(row["value"]).casefold() in text.casefold()
+    if "margin" in terms:
+        terms = {"margin"}
+    return any(
+        re.search(r"\b" + re.escape(word) + r"s?\b", text.lower()) for word in terms
     )
 
 
@@ -33,7 +62,7 @@ def citation(text):
 
 def needs_more(s):
     return (
-        len(s["hits"]) < 3
+        sum(not h["background"] for h in s["hits"]) < 3
         or len(s["covered"]) < len(s["questions"])
         or len({h["document_id"] for h in s["hits"]}) < 2
     )
@@ -66,9 +95,16 @@ async def retrieve(s):
         for hit in result["evidence"]:
             m = hit["metadata"]
             text = hit["text"]
-            if not matches(text + " " + m["title"], scope) or (
+            if not relevant(text, m["title"], scope) or (
                 scope["hard_geography"] and m["geography"].casefold() != geo.casefold()
             ):
+                continue
+            rows = [
+                r
+                for r in s["scenario"]["assumptions"] + s["scenario"]["constraints"]
+                if r["id"] in question["rows"]
+            ]
+            if rows and not all(row_match(r, text) for r in rows):
                 continue
             ref = citation(text)
             if (

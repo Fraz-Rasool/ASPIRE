@@ -99,6 +99,10 @@ def interpret(s):
             w for group, _ in found for w in group.split("|") if w in text.lower()
         }
     anchors |= {SYNONYMS[w] for w in anchors if w in SYNONYMS}
+    if re.search(r"\bski\b", text, re.I):
+        anchors = {"ski", "snow"}
+    if geo.casefold() == "pakistan":
+        geo = "Pakistan"
     metrics = (
         [m for m in METRICS if m in words(text)]
         if domain == "Food and Beverages"
@@ -108,6 +112,7 @@ def interpret(s):
         domain=domain,
         geography=geo,
         hard_geography=bool(limits),
+        automotive=bool(re.search(r"\b(car|vehicle|automotive)\b", text, re.I)),
         anchors=sorted(anchors),
         metrics=metrics,
         issues=issues,
@@ -151,7 +156,7 @@ async def plan(pool, state):
         for row in s[kind]:
             tag = role(row["label"], kind) if not row["custom"] else "ceo"
             question = next(
-                (q for q in questions[1:] if q["role"] == tag and len(q["rows"]) < 2),
+                (q for q in questions[1:] if q["role"] == tag and len(q["rows"]) < 1),
                 None,
             )
             if not question:

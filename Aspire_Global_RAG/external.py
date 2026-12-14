@@ -7,7 +7,7 @@ import os, re
 import httpx
 from Aspire_Common.usage import reserve, settle
 from . import config as cfg
-from .graph import citation, matches
+from .graph import citation, relevant
 from .planning import TOPICS, METRICS
 
 
@@ -59,7 +59,7 @@ def passage(page, scope, now):
         return None
     for part in raw.splitlines():
         text = part.strip()[:1200]
-        if len(text) < 100 or not matches(text, scope):
+        if len(text) < 100 or not relevant(text, page.get("title", ""), scope):
             continue
         geo = scope["geography"]
         if geo and geo.lower() not in text.lower():

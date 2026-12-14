@@ -153,6 +153,7 @@ if __name__ == "__main__":
 
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     db.migrate()
     asyncio.run(
         uvicorn.Server(
