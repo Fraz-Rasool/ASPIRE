@@ -1,9 +1,10 @@
 """RSS, API, remote-file, PDF and table ingestion."""
 from . import context as state
+from .evidence_depth import body_word_count, normalized_title, MIN_BODY_WORDS
 from .context import A, Q, Session, X, base64, httpx, json, os, pd, re, select, urlsplit
 
 
-def process_text_item(s,title,text,url,publisher,published,raw,extra_meta=None,skip_gate=False):
+def process_text_item(s,title,text,url,publisher,published,raw,extra_meta=None,skip_gate=False,upgrade_document_id=None):
  """Shared path for RSS/API items and scraped pages: gate, near-duplicates, geography, type, chunking.
  skip_gate: statistics tables from an approved domain-specific API (numbers carry no topic keywords)."""
  if len(title+' '+text)<40:return {'added':0,'rejected':1,'reason':'too_short'}
@@ -12,12 +13,20 @@ def process_text_item(s,title,text,url,publisher,published,raw,extra_meta=None,s
  if not decision['keep']:
   state.log_rejection(s,title,url,decision);return {'added':0,'rejected':1,'reason':decision['reason']}
  dup=state.near_duplicate(title,published)
- if dup:return {'added':0,'duplicate':1,'near_duplicate_of':dup}
+ # A reviewed, dated native excerpt can also supersede an empty RSS headline.
+ reviewed=(extra_meta or {}).get('fulltext_source') in ('publisher_excerpt','abstract') and (extra_meta or {}).get('review_hash')
+ if dup and not upgrade_document_id and body_word_count(text,title)>=(MIN_BODY_WORDS if reviewed else 120):
+  with Session(state.engine) as db:
+   prior=db.get(state.Document,dup)
+   if prior and prior.data.get('content_kind')=='headline' and normalized_title(title)==normalized_title(prior.data.get('title','')) and str(published or '')[:10]==str(prior.data.get('published_at') or '')[:10]:
+    upgrade_document_id=dup
+ if dup and dup!=upgrade_document_id:return {'added':0,'duplicate':1,'near_duplicate_of':dup}
  geo,mentions=Q.detect_geography(title+' '+text)
  classified={**s,'domain':decision['domain']}
  extra={'subdomain':decision['subdomain'],'data_type':Q.data_type(title+' '+text),'evidence_geography':geo,'pakistan_mentions':mentions,
         'publisher':publisher,'publisher_country':Q.publisher_country(publisher,url,s),'relevance_score':decision['similarity'],
-        'text_length':len(text),'content_kind':'article' if len(text)>=1200 else 'summary' if len(text)>=150 else 'headline',**(extra_meta or {})}
+        'text_length':len(text),'content_kind':'article' if body_word_count(text,title)>=120 else 'summary' if body_word_count(text,title)>=MIN_BODY_WORDS else 'headline',**(extra_meta or {})}
+ if upgrade_document_id:extra['supersedes_document_id']=upgrade_document_id
  body=(title+'. '+text) if text else title
  units=[{'page':0,'section':'','text':c,'kind':'text'} for c in state.chunks(body)] or [{'page':0,'section':'','text':body,'kind':'text'}]
  return state.add_document(classified,title,url,units,raw,published,False,extra)
@@ -25,20 +34,45 @@ def process_text_item(s,title,text,url,publisher,published,raw,extra_meta=None,s
 state.process_text_item = process_text_item
 
 
-def process_item(s,item):
- """One RSS/API item: fullest text, boilerplate removed, optional full article page, relevance gate."""
+def feed_identity(s,item):
  url=item.get('url') or item.get('link') or s.get('source_url','')
  title,publisher=Q.split_publisher(Q.html_to_text(item.get('title') or s['name']),url)
+ return title,publisher or s.get('name',''),url
+
+
+state.feed_identity = feed_identity
+
+
+def publisher_page_allowed(source,url):
+ try:
+  item=urlsplit(url)
+  home=urlsplit(source.get('source_url',''))
+  return bool(source.get('enabled') and source.get('evidence_category') not in ('unverified','synthetic')
+   and source.get('license_status')=='academic_pilot' and state._flag(source.get('fulltext_allowed'))
+   and item.scheme=='https' and not (item.username or item.password or item.port)
+   and home.hostname==item.hostname and item.hostname and 'google.' not in item.hostname)
+ except ValueError:
+  return False
+
+
+state.publisher_page_allowed = publisher_page_allowed
+
+
+def process_item(s,item):
+ """One RSS/API item: fullest text, boilerplate removed, optional full article page, relevance gate."""
+ title,publisher,url=feed_identity(s,item)
  text=Q.clean_text(Q.best_text(item))
  if publisher and text.endswith(publisher):text=text[:-len(publisher)].strip()  # Google News snippet = headline + publisher
- if not publisher:publisher=s.get('name','')
  if text.lower().startswith(title.lower()):text=text[len(title):].strip(' .-')
  extra_meta={'fulltext_source':'feed'}
  # Full article page only where the team has confirmed the publisher's terms allow it (registry column).
- if state._flag(s.get('fulltext_allowed')) and len(text)<1200 and url and 'news.google.' not in url:
+ if body_word_count(text,title)<120 and publisher_page_allowed(s,url):
   try:
-   page=X.html_extract(X.polite_get(url),url)
-   if page and len(page['text'])>len(text):text=Q.clean_text(page['text']);extra_meta={'fulltext_source':'publisher_page'}
+   page=X.html_extract(X.polite_get(url,strict=True),url)
+   if page and normalized_title(page.get('title',''))==normalized_title(title):
+    extracted=Q.clean_text(page['text'])
+    if body_word_count(extracted,title)>body_word_count(text,title):
+     text=extracted;extra_meta={'fulltext_source':'publisher_page'}
   except Exception as e:extra_meta={'fulltext_source':'feed','fulltext_error':str(e)[:120]}
  published=state.parse_published(item.get('published_at') or item.get('isoDate') or item.get('pubDate') or '')
  return state.process_text_item(s,title,text,url,publisher,published,json.dumps(item,default=str).encode(),extra_meta)

@@ -179,28 +179,32 @@ def html_extract(html,url=''):
     return {'title':d.get('title') or '','text':Q.strip_boilerplate(d.get('text') or ''),'published_at':d.get('date') or '','publisher':d.get('sitename') or d.get('hostname') or '','author':d.get('author') or ''}
 
 _robots={};_last={};_lock=threading.Lock()
-def allowed_by_robots(url):
+def allowed_by_robots(url, strict=False):
     host=urlsplit(url).scheme+'://'+urlsplit(url).netloc
-    if host not in _robots:
+    cache_key=(host,strict)
+    if cache_key not in _robots:
         rp=robotparser.RobotFileParser()
         try:
             import httpx
-            r=httpx.get(host+'/robots.txt',headers={'User-Agent':USER_AGENT},timeout=10,follow_redirects=True)
+            r=httpx.get(host+'/robots.txt',headers={'User-Agent':USER_AGENT},timeout=10,follow_redirects=not strict)
+            if strict and r.status_code not in (200,404,410):return False
             rp.parse(r.text.splitlines() if r.status_code==200 else [])
-        except Exception:rp.parse([])
-        _robots[host]=rp
-    return _robots[host].can_fetch(USER_AGENT,url)
+        except Exception:
+            if strict:return False
+            rp.parse([])
+        _robots[cache_key]=rp
+    return _robots[cache_key].can_fetch(USER_AGENT,url)
 
-def polite_get(url,min_interval=3.0,max_bytes=3_000_000):
+def polite_get(url,min_interval=3.0,max_bytes=3_000_000,strict=False):
     """GET a public page: robots.txt respected, one request per host every few seconds, size limit."""
     import httpx
-    if not allowed_by_robots(url):raise PermissionError('robots.txt disallows '+url)
+    if not (allowed_by_robots(url,strict=True) if strict else allowed_by_robots(url)):raise PermissionError('robots.txt disallows '+url)
     host=urlsplit(url).netloc
     with _lock:
         wait=_last.get(host,0)+min_interval-time.monotonic()
         if wait>0:time.sleep(wait)
         _last[host]=time.monotonic()
-    r=httpx.get(url,headers={'User-Agent':USER_AGENT,'Accept':'text/html'},timeout=20,follow_redirects=True)
+    r=httpx.get(url,headers={'User-Agent':USER_AGENT,'Accept':'text/html'},timeout=20,follow_redirects=not strict)
     r.raise_for_status()
     if 'html' not in r.headers.get('content-type',''):raise ValueError('Not an HTML page')
     if len(r.content)>max_bytes:raise ValueError('Page too large')

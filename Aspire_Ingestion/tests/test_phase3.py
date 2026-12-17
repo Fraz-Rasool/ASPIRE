@@ -112,8 +112,8 @@ def test_feed_mode_parses_rss_and_atom():
     j=run_job({'source_id':'feed','mode':'feed','items':[{'url':'https://t.example/rss','xml':'<html>not a feed</html>'}]})
     assert j['status']=='failed'
 
-def test_api_keys_filled_from_env_and_never_stored():
-    os.environ['USDA_API_KEY']='secret-usda'
+def test_api_keys_filled_from_env_and_never_stored(isolated_queue, monkeypatch):
+    monkeypatch.setenv('USDA_API_KEY', 'secret-usda')
     url,why=app.resolve_url({'source_id':'LIVE-x','source_url':'https://api.nal.usda.gov/fdc/v1/foods/search?query=snacks&api_key={API_KEY}'})
     assert why=='' and 'secret-usda' in url
     assert app.resolve_url({'source_id':'LIVE-y','source_url':'https://api.other.example/x?api_key={API_KEY}'})[1]=='needs_configuration: API_KEY'

@@ -7,10 +7,12 @@ from typing import Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Header, Depends
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import context as state
 from . import models, embeddings, retrieval
+from . import discovery
 
 
 def auth(x_api_key: str = Header(default="")):
@@ -85,10 +87,24 @@ class Request(models.Query):
     kb_version: Literal["live", "kb_pilot_v6"]
     metrics: list[str] = []
     days: int = 365
+    min_body_words: int = Field(default=30, ge=0, le=100)
+    public_topic: str = ""
+    public_terms: list[str] = Field(default_factory=list,max_length=12)
+    needs: list[str] = Field(default_factory=list,max_length=16)
+    places: list[str] = Field(default_factory=list,max_length=14)
+    subqueries: list[str] = Field(default_factory=list,max_length=8)
 
 
 @app.post("/api/evidence")
 def fetch(q: Request):
+    if q.public_topic and (
+        q.kb_version != "live"
+        or q.public_topic not in discovery.CHANNELS
+        or discovery.CHANNELS[q.public_topic][0] != q.domain
+        or q.geography not in ("", "Pakistan")
+        or q.days != 365
+    ):
+        raise HTTPException(422, "Invalid public lookup scope")
     if not 1 <= q.days <= 365 or q.include_synthetic or q.include_below_threshold:
         raise HTTPException(422, "Invalid evidence policy")
     with state.gate:
@@ -97,7 +113,30 @@ def fetch(q: Request):
         if snapshot and not state.reranker():
             raise HTTPException(503, "Frozen reranker unavailable")
         collection = snapshot or state.client().get_collection(state.COLLECTION)
-        result = retrieval.search(q, collection, cutoff, q.days)
+        allowed = None
+        if not snapshot:
+            with Session(state.engine) as db:
+                allowed = {
+                    s.id
+                    for s in db.scalars(select(state.Source))
+                    if s.data.get("enabled") is True
+                    and s.data.get("license_status")
+                    in {"academic_pilot", "approved_summary"}
+                    and s.data.get("evidence_category")
+                    not in (None, "", "synthetic", "unverified")
+                }
+        result = retrieval.search(
+            q, collection, cutoff, q.days, allowed_sources=allowed
+        )
+        if q.public_topic:
+            extra, log = discovery.live_candidates(
+                q.public_topic,
+                q.geography,
+                q,
+                {h["metadata"].get("source_url") for h in result["evidence"]},
+            )
+            result["registry_candidates"] = extra
+            result["retrieval"]["registry_lookup"] = log
         numbers = []
         for metric in q.metrics[:4]:
             if len(metric) < 3 or not metric.replace(" ", "").isalnum():

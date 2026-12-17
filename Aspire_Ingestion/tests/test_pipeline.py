@@ -7,7 +7,7 @@ client=TestClient(app.app);headers={'X-API-Key':'unit-test-key'}
 def test_auth_required():assert client.post('/api/registry/sync').status_code==401
 def test_registry_sync_idempotent():
  a=client.post('/api/registry/sync',headers=headers);b=client.post('/api/registry/sync',headers=headers);assert a.status_code==200;assert a.json()==b.json()
-def test_unverified_blocked_synthetic_flagged():
+def test_unverified_blocked_synthetic_flagged(isolated_queue):
  # Unverified sources never enter; synthetic datasets may be indexed but are excluded from evidence by default (search).
  with Session(app.engine) as db:
   db.merge(app.Source(id='unverified',data={'source_id':'unverified','enabled':True,'evidence_category':'unverified','license_status':'academic_pilot'}))
