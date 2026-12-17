@@ -13,10 +13,19 @@ from Aspire_Common.usage import reserve, settle
 from . import config as cfg
 from .graph import citation, relevant
 from .planning import METRICS, TOPICS
+from .needs import safe_queries, support
 
 
 def public_queries(scope):
     # Only public taxonomy tokens can leave the application through search.
+    if scope.get("topic") and scope["geography"] in ("", "Pakistan"):
+        from .focus import RULES
+
+        subject = RULES[scope["topic"]][2]
+        return [
+            f"{subject} {scope['geography']} {extra}".strip()
+            for extra in (" ".join(scope["required"]), "research statistics")
+        ]
     vocabulary = set("|".join(TOPICS).split("|")) | set(METRICS)
     terms = sorted(vocabulary.intersection(scope["anchors"]))
     if not terms:
@@ -63,7 +72,12 @@ def passage(page, scope, now):
         return None
     for part in raw.splitlines():
         text = part.strip()[:1200]
-        if len(text) < 100 or not relevant(text, page.get("title", ""), scope):
+        title = page.get("title") or ""
+        body = text
+        if title and body.casefold().startswith(title.casefold()):
+            body = body[len(title) :]
+        body_words = len(re.findall(r"\b\w+\b", body))
+        if body_words < cfg.MIN_BODY_WORDS or not relevant(text, title, scope):
             continue
         geo = scope["geography"]
         if geo and geo.lower() not in text.lower():
@@ -78,6 +92,7 @@ def passage(page, scope, now):
             origin="external",
             questions=[0],
             score=None,
+            body_words=body_words,
             source_id=host(url),
             document_id=citation(url),
             publisher=host(url),
@@ -134,7 +149,15 @@ async def discover(pool, s, review):
         return {}
     hits = {h["id"]: h for h in s["hits"]}
     covered = set(s["covered"])
-    queries = public_queries(s["scope"])
+    scope = s["scope"]
+    unresolved = [
+        x["key"] for x in support(scope, s["hits"]) if x["status"] != "supported"
+    ]
+    queries = (
+        safe_queries(dict(scope, unresolved=unresolved))
+        if "needs" in scope
+        else public_queries(scope)
+    )
     limits = [] if queries else ["No safe public query for this scope."]
     checked = []
     from .publishers import cached

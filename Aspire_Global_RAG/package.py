@@ -3,25 +3,69 @@ from Aspire_Common.usage import report
 from . import config as cfg
 from .planning import role
 from .scenario import ROLES
+from .graph import current_evidence, publishers
+from .focus import missing
+from .needs import support
 
 
 def assemble(s, usage):
     scenario = s["scenario"]
     scope = s["scope"]
     geo = scope["geography"]
-    hits = s["hits"]
-    fresh = [h for h in hits if not h["background"]]
+    hits = [h for h in s["hits"] if h.get("body_words", 0) >= cfg.MIN_BODY_WORDS]
+    needs = support(scope, hits)
+    related = [h for h in hits if h.get("context_only")]
+    hits = [h for h in hits if not h.get("context_only")]
+    fresh = [h for h in hits if current_evidence(h)]
     local = [h for h in fresh if geo and h["geography"] == geo]
     docs = {h["document_id"] for h in fresh}
-    coverage = len(s["covered"]) / len(s["questions"])
+    covered = {
+        question
+        for hit in fresh
+        if not geo or hit["geography"] == geo
+        for question in hit["questions"]
+    }
+    coverage = len(covered) / len(s["questions"])
+    gaps = missing(scope, local if geo else fresh)
+    for row in needs:
+        if (
+            row["required"]
+            and row["key"] not in scope.get("required", [])
+            and row["status"] != "supported"
+        ):
+            gaps.append(row["key"])
+    for place in scope.get("locations", []):
+        if not any(place in h["text"].lower() for h in fresh):
+            gaps.append(place)
+    if scope.get("required"):
+        coverage = (
+            len(covered)
+            + len(scope["required"])
+            - min(len(gaps), len(scope["required"]))
+        ) / (len(s["questions"]) + len(scope["required"]))
     limited = (
         bool(scope["issues"])
         or len(fresh) < 3
-        or len(docs) < 2
+        or len(docs) < 3
+        or len(publishers(fresh)) < 2
+        or bool(gaps)
         or coverage < 1
         or bool(geo and len({h["document_id"] for h in local}) < 3)
     )
     issues = list(scope["issues"])
+    if needs:
+        required = [r for r in needs if r["required"]]
+        coverage = (
+            len(covered) + sum(r["status"] == "supported" for r in required)
+        ) / (len(s["questions"]) + len(required))
+    if related:
+        issues.append(
+            "Comparative references have a different scope or address only a related question. Exclude them from local conclusions."
+        )
+    if gaps:
+        issues.append("Missing direct support for " + ", ".join(gaps) + ".")
+    if fresh and len(publishers(fresh)) < 2:
+        issues.append("Only one publisher. Seek independent corroboration.")
     if any(t["stage"] == "budget" for t in s["trace"]):
         issues.append("Retrieval reached the time limit. Partial coverage only.")
         limited = True
@@ -75,6 +119,10 @@ def assemble(s, usage):
             if q["role"] == name or name == "ceo" or i == 0
         }
         contexts[name] = dict(
+            decision_needs=[
+                row for row in needs if name == "ceo" or row["role"] == name
+            ],
+            context_only_refs=[h["id"] for h in related],
             evidence_refs=[
                 h["id"] for h in hits if relevant.intersection(h["questions"])
             ],
@@ -99,18 +147,22 @@ def assemble(s, usage):
         manifest=None if cfg.LIVE_MODE else cfg.MANIFEST,
         cutoff=s["cutoff"],
         prompt_version=cfg.PROMPT,
+        evidence_policy=cfg.EVIDENCE_POLICY,
         domain=scope["domain"],
         subdomain=scenario["subdomain"],
         geography=geo,
         evidence=hits,
+        comparative_context=related,
+        decision_needs=needs,
         numeric_observations=s["numbers"],
         assumption_assessments=assessments,
         constraint_checks=constraints,
         agent_contexts=contexts,
         quality=dict(
+            missing_facets=gaps,
             relevant_chunks=len(fresh),
             independent_documents=len(docs),
-            distinct_publishers=len({h["publisher"] for h in fresh if h["publisher"]}),
+            distinct_publishers=len(publishers(fresh)),
             local_evidence_count=len(local),
             global_evidence_count=sum(
                 h["geography"] not in (geo, "Unknown", "") for h in fresh

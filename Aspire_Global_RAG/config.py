@@ -30,3 +30,5 @@ INGEST = os.getenv("INGEST_URL", "http://127.0.0.1:8000")
 VERSION = "live" if LIVE_MODE else "kb_pilot_v6"
 MANIFEST = "abe9e51782c906e32646020375ddcd36b3f90c9c8f93eb8ca185197bff93218f"
 PROMPT = "scenario-v1"
+EVIDENCE_POLICY = "regional-coverage-v3"
+MIN_BODY_WORDS = 30

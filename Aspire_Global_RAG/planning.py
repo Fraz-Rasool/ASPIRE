@@ -8,6 +8,8 @@ from langchain_core.prompts import ChatPromptTemplate
 from Aspire_Common.llm_gateway import complete
 
 from . import config as cfg
+from .focus import profile
+from .needs import configure
 from .scenario import ASSUMPTIONS, CONSTRAINTS
 
 TOPICS = {
@@ -56,7 +58,8 @@ def interpret(s):
         for k, v in TOPICS.items()
         if re.search(r"\b(" + k + r")s?\b", text, re.I)
     ]
-    domain = s["domain"] or (found[0][1] if found else "")
+    focus = profile(s)
+    domain = s["domain"] or focus.get("topic_domain") or (found[0][1] if found else "")
     limits = [
         str(r["value"])
         for r in s["constraints"]
@@ -68,6 +71,17 @@ def interpret(s):
         or ("Pakistan" if re.search(r"\bPakistan(i)?\b", text, re.I) else ""),
     )
     issues = []
+    locations = sorted(
+        set(
+            re.findall(
+                r"\b(?:Karachi|Lahore|Islamabad|Rawalpindi|Faisalabad|Peshawar|Quetta|Multan|Sialkot|Gujranwala|Sindh|Punjab|Balochistan)\b",
+                text.casefold(),
+                re.I,
+            )
+        )
+    )
+    if locations and not geo and "india" not in text.lower():
+        geo = "Pakistan"
     if len(set(g.casefold() for g in limits + [s["geography"]] if g)) > 1:
         issues.append("Conflicting geographic scopes. Resolve before deciding.")
     for row in s["assumptions"]:
@@ -107,6 +121,8 @@ def interpret(s):
         anchors = {"ski", "snow"}
     if geo.casefold() == "pakistan":
         geo = "Pakistan"
+    elif geo.casefold() in {"global", "worldwide"}:
+        geo = ""
     metrics = (
         [m for m in METRICS if m in words(text)]
         if domain == "Food and Beverages"
@@ -115,17 +131,19 @@ def interpret(s):
     return dict(
         domain=domain,
         geography=geo,
+        locations=locations,
         hard_geography=bool(limits),
         automotive=bool(re.search(r"\b(car|vehicle|automotive)\b", text, re.I)),
         anchors=sorted(anchors),
         metrics=metrics,
         issues=issues,
+        **focus,
     )
 
 
 async def plan(pool, state):
     s = state["scenario"]
-    scope = interpret(s)
+    scope = configure(interpret(s), s)
     template = ChatPromptTemplate.from_messages(
         [
             (
@@ -189,7 +207,12 @@ async def plan(pool, state):
         expansion=(expansion or s["description"])[:200],
         round=0,
         trace=[
-            {"stage": "plan", "model_used": bool(expansion), "questions": questions}
+            {
+                "stage": "plan",
+                "model_used": bool(expansion),
+                "questions": questions,
+                "decomposition": scope["needs"],
+            }
         ],
         hits=[],
         numbers=[],

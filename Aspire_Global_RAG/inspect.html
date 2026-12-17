@@ -46,18 +46,30 @@ function render(){
  if(v==='trace')return add('pre',pretty({trace:output.retrieval_trace,usage:output.model_usage}));
  add('aside',q.relevant_chunks+' current passages · '+q.independent_documents+' documents · '+Math.round(100*q.coverage_score)+'% question coverage'+(q.limited_evidence?' · Limited evidence, confidence cap '+q.confidence_cap:''));
  for(const line of output.limitations)add('p',line);
+ const needs=(packet||output).decision_needs||[];
+ if(needs.length){
+  add('h3','Decision questions');
+  for(const need of needs){
+   const details=add('details','');
+   add('summary',need.key+' · '+need.status.replaceAll('_',' ')+' · '+(need.required?'Required':'Optional'),details);
+   add('p',need.query,details);
+   add('small','Direct references · '+(need.evidence_refs.join(', ')||'None'),details);
+   add('p','Context references · '+(need.context_refs.join(', ')||'None'),details);
+  }
+ }
  if(packet)add('pre',pretty(packet));
  else {
   add('h3','Assumptions and limits');
   add('pre',pretty({assumptions:output.assumption_assessments,constraints:output.constraint_checks}));
  }
  if(output.numeric_observations.length)add('pre',pretty(output.numeric_observations));
- for(const hit of output.evidence){
-  if(packet&&!packet.evidence_refs.includes(hit.id))continue;
+ for(const hit of [...output.evidence,...(output.comparative_context||[])]){
+  if(packet&&!(hit.context_only?packet.context_only_refs:packet.evidence_refs).includes(hit.id))continue;
   const box=add('article','');
+  if(hit.context_only)add('strong','Context only · Excluded from the sufficiency check',box);
   add('small',hit.publisher+' · '+hit.geography+' · '+hit.published_at+' · '+hit.origin,box);
   add('h3',hit.title,box);
-  add('small',hit.id+(hit.background?' · Background':''),box);
+  add('small',hit.id+(hit.background?' · Background':'')+(hit.geographic_tier?' · '+hit.geographic_tier.replaceAll('_',' '):''),box);
   const details=add('details','',box);add('summary','Read passage',details);add('p',hit.text,details);
   if(/^https?:\/\//i.test(hit.source_url)){const a=add('a','Original source',box);a.href=hit.source_url;a.target='_blank';a.rel='noopener noreferrer'}
  }

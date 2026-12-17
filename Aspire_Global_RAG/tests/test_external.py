@@ -21,7 +21,7 @@ def test_public():
         content="perfume",
     )
     assert not ext.passage(page, scope, now)
-    page["raw_content"] = "Perfume demand in Pakistan rose. " * 6
+    page["raw_content"] = "Perfume demand in Pakistan rose. " * 7
     assert ext.passage(page, scope, now)["text"] == page["raw_content"].strip()
     assert ext.passage(page | {"published_date": "2015-01-01"}, scope, now) is None
 

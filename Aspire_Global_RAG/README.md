@@ -54,6 +54,8 @@ flowchart TD
   D -->|false| F[Verified pilot vectors and observations]
   H --> Q[Relevance, geography, freshness, deduplication]
   Q -->|Gaps, up to two rounds| H
+  A -->|Final retry if public search enabled| M[Registered publisher excerpts and abstracts]
+  M --> Q
   Q -->|Remaining gaps in live mode| T[Tavily basic]
   T --> P[(Publisher decisions and cache)]
   P -->|Approved dated passages| O[Evidence package]
@@ -68,7 +70,9 @@ flowchart TD
 - POST `/api/global-rag/runs` with the [example](examples/perfumes.json). Use an optional Idempotency-Key header to replay the same submission. Conflicting input returns 409. GET the returned URL to read queued, running, complete or failed status. The `output` object is the agent handoff. See [OpenAPI](http://127.0.0.1:8001/docs).
 - The screenshot-based contract requires a title, a scenario ID and a 50–2,000 character description. Drafts remain in the UI. GET `/api/global-rag/catalog` for all 22 assumption presets and 22 constraint presets. Use distinct row IDs and set custom to true for free-form labels. Geography, domain and subdomain are optional. Inference is heuristic. Send explicit values where possible.
 - Each agent resolves its evidence_refs and observation_refs against the shared pools. Constraints are carried forward for feasibility checks. A geographic restriction is a hard filter. An assumption with candidate evidence remains unverified. Question coverage measures retrieval, not truth or probability. Fewer than three current passages, insufficient independent or local documents, conflicts or incomplete coverage cap confidence at 0.6. Historical observations and background documents cannot establish current prices.
-- Retrieval uses up to six questions, eight hits per query and two corrective rounds. Generated query text cannot become evidence. Runs have a 180-second deadline including queue time. A slow query can yield partial results. An unavailable or invalid snapshot fails closed. A live store is only as current as its last ingestion refresh.
+- Retrieval uses up to six questions, fourteen indexed candidates per query and two corrective rounds. Generated query text cannot become evidence. Runs have a 180-second deadline including queue time. A slow query can yield partial results. An unavailable or invalid snapshot fails closed.
+- The evidence policy requires at least 30 body words, three distinct current documents from at least two publishers, coverage of the requested questions and any recognized decision factors. A requested country needs three matching documents. Check the missing factors in the quality section and the limitations alongside the coverage score. A referenced brand can be a competitor without providing direct evidence for the premium segment. Syndication can still affect independence.
+- With live mode and external search enabled outside evaluation, the final retry can add up to fourteen transient candidates from registered summary and research channels. The read-only lookup sends fixed public terms. A source is checked against the current ingestion registry before use. Each result carries a URL, publisher, publication date and content kind. See [source refresh](../Aspire_Ingestion/RESEARCH_REFRESH.md). New Tavily hosts still require a separate review.
 - The reader checks the frozen manifest and file hashes on first use. It reads vectors in memory and applies a fixed cutoff. Live retrieval uses the current ingestion stores. Global RAG only depends on the HTTP contract, so the ingestion database can be migrated independently.
 - PostgreSQL stores scenario data, traces and source excerpts. Keep access restricted. Checkpoints are keyed by run UUID. Expired leases allow recovery on restart under the same policy. Retain only as long as the project needs.
 
@@ -80,5 +84,11 @@ flowchart TD
 - After manually reviewing an exact hostname, run `_dev\ragvenv\Scripts\python.exe -m Aspire_Global_RAG.publishers approved --host example.org --reviewer NAME --reason "review notes"` from the root. Replace approved with revoked to invalidate cached material. Decisions apply to future runs. Approved passages expire from cache after 24 hours.
 
 ### Review workflow
+
+With `regional-coverage-v3`, see **Decision questions** in the inspector. The planner uses business terms and geographic scope to split a decision into separate retrieval queries. An explicit request for a cost such as wages makes it required. A suggested cost breakdown stays optional. A corrective round focuses on unresolved questions. When permitted, it also looks for broader comparisons. A hard geographic restriction excludes those comparisons.
+
+The JSON includes `decision_needs` for each role and the full set for the CEO. Look up each need's `evidence_refs` in `evidence`. Use only current items for present-day decisions. Historical items have `background=true`. Related or geographically broader passages are in `comparative_context` and flagged with `context_only`. Neither group counts toward sufficiency. A need's `context_refs` can reference either group. A supported need is a retrieval match and still requires checking the quoted passage against the claim.
+
+For a local launch, a national input price can help set a range. It cannot establish demand in the requested city. For compliance, check the applicable rule itself before drawing conclusions from reports of inspections.
 
 The Evaluate action exports one run per question and a CSV with blank human labels. Inspect the original passage against the question and enter y or n separately for relevance, source, recency and geographic fit. Keep a copy before rerunning. Use `python -m Aspire_Global_RAG.evaluate --score PATH` inside the RAG virtual environment. Report the labelled denominator with any score. The 16 pilot questions and the negative test do not replace the full formal evaluation.

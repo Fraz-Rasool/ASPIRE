@@ -42,16 +42,18 @@ async def cached(pool, scope):
         ).fetchall()
     for row in rows:
         hit = row["payload"]
-        if passage(
+        checked = passage(
             dict(
                 url=hit["source_url"],
                 raw_content=hit["text"],
+                title=hit.get("title", ""),
                 published_date=hit["published_at"],
             ),
             scope,
             datetime.now(timezone.utc),
-        ):
-            yield hit
+        )
+        if checked:
+            yield {**hit, "body_words": checked["body_words"]}
 
 
 async def decide(pool, publisher, status, reviewer, reason):

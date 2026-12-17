@@ -8,6 +8,9 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from . import ingestion, planning
+from .config import MIN_BODY_WORDS
+from .focus import body_of, qualifies, missing
+from . import needs
 
 
 class State(TypedDict, total=False):
@@ -40,14 +43,24 @@ def matches(text, scope):
 def relevant(text, title, scope):
     # Ingestion prepends taxonomy metadata. Only match the original passage.
     body = re.sub(r"^\[[^\]]+\]\s*", "", text)
-    if set(scope["anchors"]) & {"fragrance", "perfume"} and not scope.get("automotive"):
+    if scope.get("locations") and not any(
+        re.search(r"\b" + re.escape(place) + r"\b", body_of(text, title), re.I)
+        for place in scope["locations"]
+    ):
+        return False
+    if (
+        scope.get("topic") == "fragrance"
+        or set(scope["anchors"]) & {"fragrance", "perfume"}
+    ) and not scope.get("automotive"):
         if re.search(
             r"air freshener|car perfume|vent clip|hanging perfume card|car diffuser",
-            title,
+            title + " " + body,
             re.I,
         ):
             return False
-    return matches(title + " " + body, scope)
+    if scope.get("topic"):
+        return qualifies(body_of(text, title), scope)
+    return matches(body_of(text, title), scope)
 
 
 def row_match(row, text):
@@ -67,11 +80,58 @@ def citation(text):
     return hashlib.sha256(" ".join(text.lower().split()).encode()).hexdigest()[:20]
 
 
-def needs_more(s):
+def same_research_record(left, right):
+    # Preprints and conference copies can have distinct URLs, IDs and spacing.
+    if (
+        left.get("content_kind") != "abstract"
+        or right.get("content_kind") != "abstract"
+    ):
+        return False
+    words = re.findall(r"\w+", (left.get("title") or "").casefold())
+    return len(words) >= 6 and words == re.findall(
+        r"\w+", (right.get("title") or "").casefold()
+    )
+
+
+def current_evidence(hit):
     return (
-        sum(not h["background"] for h in s["hits"]) < 3
+        not hit["background"]
+        and not hit.get("context_only")
+        and hit.get("body_words", 0) >= MIN_BODY_WORDS
+    )
+
+
+def publishers(hits):
+    return {
+        (h.get("publisher") or "").casefold().split("·")[0].strip().removeprefix("www.")
+        for h in hits
+        if h.get("publisher")
+    }
+
+
+def needs_more(s):
+    current = [hit for hit in s["hits"] if current_evidence(hit)]
+    geography = s["scope"]["geography"]
+    return (
+        len(current) < 3
         or len(s["covered"]) < len(s["questions"])
-        or len({h["document_id"] for h in s["hits"]}) < 2
+        or len({h["document_id"] for h in current}) < 3
+        or len(publishers(current)) < 2
+        or any(
+            x["required"] and x["status"] != "supported"
+            for x in needs.support(s["scope"], current)
+        )
+        or bool(
+            missing(
+                s["scope"],
+                [h for h in current if not geography or h["geography"] == geography],
+            )
+        )
+        or bool(
+            geography
+            and len({h["document_id"] for h in current if h["geography"] == geography})
+            < 3
+        )
     )
 
 
@@ -83,7 +143,9 @@ async def retrieve(s):
     covered = set(s["covered"])
     n = s["round"]
     geo = scope["geography"]
-    todo = [i for i in range(len(s["questions"])) if i not in covered] or [0]
+    todo = [i for i in range(len(s["questions"])) if i not in covered]
+    if 0 not in todo and needs_more(s):
+        todo.insert(0, 0)
     cutoff = s.get("cutoff", "")
     for i in todo:
         remaining = s.get("deadline", time.time() + 180) - time.time() - 30
@@ -93,14 +155,53 @@ async def retrieve(s):
         question = s["questions"][i]
         suffix = ["", s["expansion"], " ".join(scope["anchors"]) + " market trends"][n]
         query = (question["query"] + " " + suffix).strip()
+        if n == 2 and scope.get("focus"):
+            query = " ".join(
+                [
+                    scope["focus"],
+                    geo,
+                    *scope["required"],
+                    *[
+                        r["label"]
+                        for r in s["scenario"]["assumptions"]
+                        + s["scenario"]["constraints"]
+                        if r["id"] in question["rows"]
+                    ],
+                ]
+            ).strip()
+        lookup = (
+            scope.get("topic", "")
+            if n == 2 and i == 0 and geo in ("", "Pakistan")
+            else ""
+        )
+        if lookup in ("ai", "software") and "invoicing" in scope["required"]:
+            lookup = "invoicing"
+        elif lookup == "cybersecurity" and "small business" in scope["required"]:
+            lookup = "small_business_security"
+        subqueries = (
+            needs.detailed_queries(scope, list(hits.values())) if i == 0 else []
+        )
+        if n == 1 and subqueries:
+            query = subqueries[0]
+        # Keep the final pass local. An intermediate wider search may
+        # supply comparative context only if the user did not restrict it.
+        wider = n == 1 and geo == "Pakistan" and not scope["hard_geography"] and i == 0
+        unresolved = [
+            x["key"]
+            for x in needs.support(scope, list(hits.values()))
+            if x["status"] != "supported"
+        ]
         try:
             result = await asyncio.wait_for(
                 ingestion.retrieve(
                     query if len(query) >= 3 else s["scenario"]["description"],
                     scope["domain"],
-                    geo if scope["hard_geography"] or n == 0 else "",
+                    "" if wider else geo,
                     scope["metrics"] if i == 0 else [],
                     background=n == 2,
+                    public_topic=lookup,
+                    scope=dict(scope, unresolved=unresolved),
+                    subqueries=subqueries,
                 ),
                 timeout=max(1, remaining),
             )
@@ -132,18 +233,55 @@ async def retrieve(s):
         for hit in result["evidence"]:
             m = hit["metadata"]
             text = hit["text"]
-            if not relevant(text, m["title"], scope) or (
-                scope["hard_geography"] and m["geography"].casefold() != geo.casefold()
-            ):
-                continue
+            body = body_of(text, m["title"])
+            tier = needs.tier(scope, m, body)
+            broader = tier == "outside_or_unknown" or (
+                scope.get("locations") and tier != "requested_area"
+            )
+            direct = relevant(text, m["title"], scope)
+            context = bool(broader or not direct)
+            if context:
+                if scope["hard_geography"] and broader:
+                    continue
+                if not (
+                    direct
+                    or relevant(text, m["title"], dict(scope, locations=[]))
+                    or needs.related(scope, body)
+                ):
+                    continue
+                if (
+                    sum(
+                        h.get("context_only", False)
+                        and h.get("geographic_tier") == tier
+                        for h in hits.values()
+                    )
+                    >= 3
+                ):
+                    continue
             rows = [
                 r
                 for r in s["scenario"]["assumptions"] + s["scenario"]["constraints"]
                 if r["id"] in question["rows"]
             ]
-            if rows and not all(row_match(r, text) for r in rows):
+            if rows and not all(row_match(r, body_of(text, m["title"])) for r in rows):
                 continue
             ref = citation(text)
+            # A transient registry excerpt and an indexed copy can have different IDs.
+            if m.get("source_url"):
+                other = next(
+                    (
+                        h
+                        for h in hits.values()
+                        if (
+                            h.get("source_url") == m["source_url"]
+                            or same_research_record(h, m)
+                        )
+                        and h["document_id"] != m["document_id"]
+                    ),
+                    None,
+                )
+                if other:
+                    continue
             if (
                 ref not in hits
                 and sum(h["document_id"] == m["document_id"] for h in hits.values())
@@ -156,8 +294,11 @@ async def retrieve(s):
                     id=ref,
                     text=text,
                     origin="ingestion",
+                    geographic_tier=tier,
+                    context_only=context,
                     questions=[],
                     score=hit["rerank_score"],
+                    body_words=hit["body_words"],
                     **{
                         k: m.get(k)
                         for k in [
@@ -169,6 +310,8 @@ async def retrieve(s):
                             "published_at",
                             "geography",
                             "background",
+                            "content_kind",
+                            "fulltext_source",
                             "section",
                             "page",
                             "rows",
@@ -180,7 +323,7 @@ async def retrieve(s):
                 item["questions"] = [*item["questions"], i]
             refs.append(ref)
         if any(
-            not hits[r]["background"] and (not geo or hits[r]["geography"] == geo)
+            current_evidence(hits[r]) and (not geo or hits[r]["geography"] == geo)
             for r in refs
         ):
             covered.add(i)
@@ -189,10 +332,14 @@ async def retrieve(s):
                 stage="retrieve",
                 round=n,
                 query=query,
+                subqueries=subqueries,
+                geographic_search="comparative" if wider else "requested",
                 question=i,
                 refs=refs,
                 cutoff=result["cutoff"],
                 method=result["retrieval"],
+                rejected_or_duplicate=len(result["evidence"]) - len(refs),
+                excluded_short_candidates=result.get("excluded_short_candidates", 0),
             )
         )
     return dict(

@@ -25,6 +25,7 @@ POLICY = dict(
     pin=cfg.PIN,
     external=cfg.EXTERNAL,
     prompt=cfg.PROMPT,
+    evidence_policy=cfg.EVIDENCE_POLICY,
 )
 PREFIX = "/api/global-rag"
 

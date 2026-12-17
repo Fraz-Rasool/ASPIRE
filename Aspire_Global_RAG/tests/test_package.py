@@ -12,6 +12,7 @@ def test_cap_and_refs():
                 id="e",
                 document_id="d",
                 background=False,
+                body_words=35,
                 geography="Pakistan",
                 questions=[0],
                 publisher="p",

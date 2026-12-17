@@ -11,7 +11,8 @@ async def test_approval():
     domain = uuid.uuid4().hex + ".example"
     scope = dict(anchors=["perfume"], geography="Pakistan")
     hit = dict(
-        text="Perfume in Pakistan. " * 8,
+        text="Perfume in Pakistan. " * 12,
+        body_words=36,
         source_url="https://" + domain,
         published_at=datetime.now(timezone.utc).isoformat(),
     )
