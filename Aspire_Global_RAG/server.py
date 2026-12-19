@@ -16,6 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from Aspire_Agents.api import router as agents_router
 from Aspire_Debate.api import router as debate_router
+from Aspire_Debate.configuration import ACTIVE as debate_settings
 from . import config as cfg
 from . import db, graph, package
 from .scenario import ASSUMPTIONS, CONSTRAINTS, Scenario
@@ -154,6 +155,8 @@ async def catalog():
         constraints=CONSTRAINTS,
         custom=True,
         agent_mode=cfg.AGENT_LLM_MODE,
+        debate_rounds=debate_settings["max_rounds"],
+        debate_mode=debate_settings["mode"],
         policy=POLICY,
         worker_running=not app.state.worker.done(),
     )

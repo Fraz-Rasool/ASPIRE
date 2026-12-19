@@ -29,12 +29,98 @@ small{color:#665e7a} summary{cursor:pointer;color:#45268e} #info{font-weight:600
 <p>Analysis uses the saved scenario and sends selected evidence, assumptions and constraints to the model provider.</p>
 <p><label><input type="checkbox" id="methods" checked> Consult role playbooks</label></p>
 <button id="analyze" disabled>Run four agents</button>
-<p id="progress" role="status"></p><a id="share" hidden>Open saved analysis</a></article></section>
-<section><nav><select aria-label="View" id="view"><option value="">Evidence</option><option value="ceo">CEO</option><option value="finance">Finance</option><option value="marketing">Marketing</option><option value="product">Product</option><option value="trace">Trace and usage</option><option value="json">Full JSON</option></select><a id="raw" hidden>Open run JSON</a></nav>
+<p id="progress" role="status"></p><a id="share" hidden>Open saved analysis</a></article>
+<article><h2>Debate and consensus</h2>
+<p id="debatePolicy"></p>
+<button id="debate" disabled>Start debate</button>
+<p role="status" id="debateProgress"></p>
+<a id="debateLink" hidden>Open saved debate</a></article></section>
+<section><nav><select aria-label="View" id="view"><option value="">Evidence</option><option value="ceo">CEO</option><option value="finance">Finance</option><option value="marketing">Marketing</option><option value="product">Product</option><option value="debate">Debate timeline</option><option value="trace">Trace and usage</option><option value="json">Full JSON</option></select><a id="raw" hidden>Open run JSON</a></nav>
 <p id="info" role="status">Load a saved run or start a scenario.</p><div id="report"></div></section></div></main>
 <script>
 const get=id=>document.getElementById(id), api='/api/global-rag/', pretty=x=>JSON.stringify(x,null,2);
-let output, analysis, tracking=0;
+let output, analysis, tracking=0, debate, debateTracking=0;
+function clearDebate(){
+ debateTracking++;
+ debate=null;
+ get('debate').disabled=true;
+ get('debateProgress').textContent='';
+ get('debateLink').hidden=true;
+}
+function showDebate(){
+ if(!debate)return add('aside','Open an agent analysis and start a debate.');
+ const result=debate.output;
+ add('h2','Debate timeline');
+ add('p',debate.proposal);
+ if(debate.excluded.length)add('aside','Missing roles · '+debate.excluded.join(', '));
+ if(result){
+  add('aside',result.summary);
+  add('strong','Agreement '+(result.agreement*100).toFixed(1)+'% · '+result.rounds+' rounds · '+result.stop_reason.replaceAll('_',' '));
+  if(result.limited_evidence)add('p','Limited evidence · Confidence capped at '+result.confidence_cap);
+  if(result.detection_error)add('p','Final reasoning check unavailable');
+  if(result.carried.length)add('p','Retained earlier positions · '+result.carried.join(', '));
+  for(const [role,p] of Object.entries(result.positions)){
+   const box=add('article','');
+   add('strong',role.toUpperCase()+' · '+debate.initial[role].stance+' → '+p.stance,box);
+   add('p','Weight '+(result.effective_weights[role]*100).toFixed(1)+'% · Score '+result.scores[role],box);
+   add('p',p.reason,box);
+   add('small','Objection · '+p.objection,box);
+  }
+  if(result.gaps.length)add('p','Missing inputs · '+result.gaps.join(' · '));
+  for(const [id,value] of Object.entries(result.constraints))add('p','Constraint '+id+' · '+value);
+ }
+ function expand(label,body){
+  const el=add('details','');add('summary',label,el);add('pre',pretty(body),el)
+ }
+ expand('Original positions and references',debate.initial);
+ for(let i=0;i<=debate.round;i++){
+  const events=debate.events.filter(e=>e.round===i);
+  add('h3',i?'Round '+i:'Initial comparison');
+  for(const e of events.filter(e=>e.stage!=='check')){
+   expand(e.stage.toUpperCase()+' · '+e.payload.stance+' · '+e.payload.source,e.payload)
+  }
+  const check=events.find(e=>e.stage==='check')?.payload;
+  if(!check)continue;
+  if(check.detection_error)add('p','Reasoning check unavailable · '+check.detection_error);
+  for(const [id,issue] of Object.entries(check.conflicts))expand(id+' · '+issue.issue,issue);
+  if(!check.detection_error&&!Object.keys(check.conflicts).length)add('p','No remaining contradictions.')
+ }
+ expand('Provider usage and settings',{policy:debate.policy,usage:debate.usage});
+ if(result)expand('Full fusion result',result);
+}
+async function openDebate(id){
+ const ticket=++debateTracking;
+ const parent=analysis.id,base='/api/debate/runs';
+ get('debate').disabled=true;
+ get('debateProgress').textContent='Opening debate…';
+ try{
+  if(!id){
+   const r=await fetch(base,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({agent_run_id:parent})});
+   const data=await r.json();
+   if(!r.ok)throw Error(pretty(data.detail));
+   id=data.debate_run_id;
+  }
+  if(ticket!==debateTracking)return;
+  get('view').value='debate';
+  while(ticket===debateTracking){
+   const response=await fetch(base+'/'+encodeURIComponent(id));
+   const row=await response.json();
+   if(ticket!==debateTracking)return;
+   if(!response.ok||row.agent_run_id!==parent)throw Error('Check the debate ID and agent run.');
+   const link='?analysis='+parent+'&debate='+row.id+'#'+row.rag_run_id;
+   get('debateLink').href=link;get('debateLink').hidden=false;
+   history.replaceState(null,'',link);
+   get('debateProgress').textContent=row.status+' · Round '+row.round+' of '+row.policy.max_rounds+' · '+row.policy.mode+(row.error?' · '+row.error:'');
+   const changed=debate?.id!==row.id||debate.status!==row.status||debate.events.length!==row.events.length;
+   debate=row;
+   if(changed&&get('view').value==='debate')render();
+   if(!['queued','running'].includes(row.status))break;
+   await new Promise(resolve=>setTimeout(resolve,2000))
+  }
+ }catch(e){if(ticket===debateTracking)get('debateProgress').textContent=e.message}
+ finally{if(ticket===debateTracking)get('debate').disabled=false}
+}
+get('debate').onclick=()=>openDebate();
 function add(type,text,parent=get('report')){
  const node=document.createElement(type); node.textContent=text; parent.append(node);return node
 }
@@ -70,7 +156,8 @@ function decision(v){
   const el=add('details','',box);add('summary',label,el);add('pre',pretty(value),el)
  }
 }
-async function analyze(id){
+async function analyze(id,savedDebate){
+ clearDebate();
  const ticket=++tracking;
  get('analyze').disabled=true;get('progress').textContent='Starting review…';
  try{
@@ -93,7 +180,11 @@ async function analyze(id){
     if(first&&!get('view').value)get('view').value='ceo';
     render()
    }
-   if(!['queued','running'].includes(row.status))break;
+   if(!['queued','running'].includes(row.status)){
+    get('debate').disabled=Object.values(row.roles).filter(r=>r.decision).length<2;
+    if(savedDebate)openDebate(savedDebate);
+    break;
+   }
    await new Promise(resolve=>setTimeout(resolve,1800))
   }
  }catch(e){get('progress').textContent=e.message}finally{if(ticket===tracking)get('analyze').disabled=false}
@@ -103,6 +194,7 @@ function render(){
  if(!output)return;
  const v=get('view').value, q=output.quality, packet=output.agent_contexts[v];
  get('report').replaceChildren();
+ if(v==='debate')return showDebate();
  if(v==='json')return add('pre',pretty(output));
  if(v==='trace')return add('pre',pretty({trace:output.retrieval_trace,usage:output.model_usage,agentUsage:analysis?.usage}));
  if(packet)decision(v);
@@ -137,7 +229,8 @@ function render(){
  }
 }
 async function inspect(id){
- tracking++;analysis=null;get('share').hidden=true;get('progress').textContent='';get('analyze').disabled=true;
+ clearDebate();tracking++;analysis=null;get('share').hidden=true;get('progress').textContent='';get('analyze').disabled=true;
+ const savedDebate=new URLSearchParams(location.search).get('debate');
  const saved=id&&new URLSearchParams(location.search).get('analysis');
  if(!id)history.replaceState(null,'',location.pathname);
  get('run').disabled=true;output=null;get('report').replaceChildren();
@@ -150,13 +243,13 @@ async function inspect(id){
    if(row.status==='failed')throw Error(row.error);
    if(row.status==='complete'){
      output=row.output;get('input').value=pretty(output.scenario);render();
-     get('analyze').disabled=false;if(saved)analyze(saved);break;
+     get('analyze').disabled=false;if(saved)analyze(saved,savedDebate);break;
    }
    await new Promise(resolve=>setTimeout(resolve,1500))
   }
  }catch(error){get('info').textContent=error.message}finally{get('run').disabled=false}
 }
 get('run').onclick=()=>inspect();get('example').onclick=example;get('view').onchange=render;
-request('catalog').then(r=>{get('mode').textContent=r.policy.version+' · RAG '+r.policy.mode+' · Agents '+r.agent_mode+' · '+(r.policy.external?'Search enabled':'Search off')});
+request('catalog').then(r=>{get('debatePolicy').textContent=r.debate_mode+' · Up to '+r.debate_rounds+' rounds · Stops at agreement';get('mode').textContent=r.policy.version+' · RAG '+r.policy.mode+' · Agents '+r.agent_mode+' · '+(r.policy.external?'Search enabled':'Search off')});
 if(location.hash)inspect(location.hash.slice(1));else example();
 </script></html>
