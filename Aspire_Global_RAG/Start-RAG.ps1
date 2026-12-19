@@ -49,8 +49,9 @@ try{
         & $rag -m Aspire_Global_RAG.publishers list
         return
     }
+    $env:PYTHONPATH="$project;$ingest"
     if(!(Test-AspireService 8000 'ASPIRE evidence')){
-        $p=Start-AspireLocalProcess $av '-m uvicorn aspire_ingestion.evidence:app --host 127.0.0.1 --port 8000' $ingest 'evidence'
+        $p=Start-AspireLocalProcess $av '-m uvicorn Aspire_Agents.evidence_host:app --host 127.0.0.1 --port 8000' $ingest 'evidence'
         Wait-AspireService $p 8000 'ASPIRE evidence'
     }
     $env:RAG_PORT='8001'
