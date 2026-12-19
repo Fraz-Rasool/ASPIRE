@@ -178,3 +178,6 @@ def prepare(packet, output):
         )
     except (OSError, ValueError, KeyError, InvalidOperation, csv.Error):
         packet.limitations.append("Comparable benchmark table unavailable")
+
+
+TASK = """Assess affordability, the downside and the cash constraint. Use only the supplied calculated outputs for unit economics. Explain their assumptions and reference the relevant C keys. Label every benchmark with geography, sector and period, and flag proxies. Identify what input prevents break-even or cash analysis when absent. Never infer a company margin from a sector aggregate."""
