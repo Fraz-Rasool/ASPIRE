@@ -117,13 +117,16 @@ async def lifespan(app):
         app.state.worker = task
         from Aspire_Agents.worker import worker as run_agents
 
+        from Aspire_Debate.worker import worker as run_debates
+
         agent_task = asyncio.create_task(run_agents(pool))
+        debate_task = asyncio.create_task(run_debates(pool))
         try:
             yield
         finally:
-            for background in (agent_task, task):
+            for background in (debate_task, agent_task, task):
                 background.cancel()
-            await asyncio.gather(task, agent_task, return_exceptions=True)
+            await asyncio.gather(task, agent_task, debate_task, return_exceptions=True)
 
 
 app = FastAPI(title="ASPIRE Global RAG", lifespan=lifespan)

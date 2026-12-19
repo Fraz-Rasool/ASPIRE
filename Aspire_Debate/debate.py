@@ -69,6 +69,7 @@ class Debate:
         messages = prompts.messages(prompts.REVISE, data)
         result = None
         for attempt in range(2):
+            raw = ""
             try:
                 raw = await self.ask(n, role, messages, attempt)
                 reply = Revision.model_validate_json(raw)
