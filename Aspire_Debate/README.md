@@ -59,7 +59,7 @@ flowchart TD
 
 ### Interpreting a result
 
-Round zero compares the M6 positions. The cap accepts **1, 2 or 3**. An empty verified conflict list can end the run before a rebuttal. Otherwise each participating role responds, followed by another check, including after the last round. A failed semantic check or retained reply prevents a verified stop in v2. A round-limit result may still contain useful shared conclusions. If the gateway exhausts a pinned route during a check, the graph stops with `model_unavailable`. Inspect the last valid positions and repeat with a fresh key when the provider is available. A completed record with this stop reason has no verified consensus.
+Round zero compares the M6 positions. The cap accepts **1, 2 or 3**. An empty verified conflict list can end the run before a rebuttal. Otherwise the roles involved in open issues respond, followed by another check, including after the last round. A failed semantic check or retained reply prevents a verified stop in v2. A round-limit result may still contain useful shared conclusions. If the gateway exhausts a pinned route during a check, the graph stops with `model_unavailable`. Inspect the last valid positions and repeat with a fresh key when the provider is available. A completed record with this stop reason has no verified consensus.
 
 The role weights below and the five-value scale are project choices. Algorithm 2 defines the formulas. Its standard deviation is implemented as the population standard deviation of the participating roles.
 
@@ -96,7 +96,7 @@ $job = Invoke-RestMethod "$base/api/debate/runs" -Method Post -ContentType 'appl
 Invoke-RestMethod "$base$($job.url)"
 ```
 
-POST returns 202 and `debate_run_id`. Retry with the same key and parent to recover the run. A key reused for an incompatible request returns 409. A missing parent returns 404, an unfinished one returns 409 and insufficient valid roles return 422. Poll `GET /api/debate/runs/{debate_run_id}` until complete or failed.
+POST returns 202 and `debate_run_id`. Retry with the same key and parent to recover the run. A key reused for an incompatible request returns 409. A missing parent returns 404, an unfinished one returns 409 and insufficient recoverable roles return 422. Poll `GET /api/debate/runs/{debate_run_id}` until complete or failed.
 
 Downstream modules should keep `id`, `agent_run_id` and `rag_run_id` together. Use `initial` and `events` for the trace, `output.positions` and their role-specific M6 packets for source resolution, and `output.stance` and `output.agreement` for fusion. Keep the original scenario assumptions, outstanding constraints and dissent available. Do not convert agreement to an accuracy estimate or authorize business action automatically.
 
@@ -118,3 +118,37 @@ $dir = "_dev/debate/my-review"
 ```
 
 Repeat the report command until all cases reach a terminal state. It reads saved runs without submitting new jobs. The manifest ties each case to a debate. `comparison.csv` and `report.md` show completion, before/after agreement, errors and links. `review.csv` preserves manual annotations. Rate both initial and final recommendations on evidence support, feasibility, actionability and treatment of uncertainty. Report the sample size and all failed roles. Keep private manifests, reports, provider settings, playbooks and raw evidence under `_dev` outside Git.
+
+## M7 v3 reliability and comparison
+
+A normal submission attempts each missing or failed role once using the saved packet, or reconstructs the role packet from the same RAG record when missing. The retry respects the shared provider policy and parent pin. Incompatible free-only and paid-only modes skip recovery. A started attempt is recorded before contacting the model. An interrupted retry counts against the one-attempt limit. Inspect `recovery` and `recovered` on the debate record. A recovered role uses its debate-local packet for citation resolution. The original M6 run stays available for comparison. Fewer than two valid decisions after recovery produce `InsufficientRoles`.
+
+The comparison prompt assesses claim meaning against excerpts, capped at 950 characters per cited record. The server checks role-specific references, verbatim quotations and numeric consistency for supported findings. A missing verdict or an invalid quotation becomes `unverified`. Read `claim_checks` in each check event. These labels are model assessments. Inspect the source before relying on them.
+
+For conditional feasibility, use the following explicit assumption labels. Use a custom assumption for Investment cost, Marketing spend, Planned launch date and Expected break-even date. Monetary values need matching currencies, units and periods. Dates use ISO YYYY-MM-DD. Missing, ambiguous or incompatible data stays unverified.
+
+| Constraint | Assumption |
+| --- | --- |
+| Maximum Investment Budget | Investment cost |
+| Marketing Budget Limit | Marketing spend |
+| Maximum Operating Expenses | Monthly Operating Costs with a monthly limit |
+| Minimum Acceptable Profit Margin | Expected Profit Margin with % units |
+| Launch Deadline | Planned launch date |
+| Break-even Deadline | Expected break-even date |
+| Production Capacity Limit | Production Capacity with matching units |
+
+The graph groups disagreements by stance pair, constraint or reasoning issue. Roles outside active groups retain their vote with `source=unchanged` and consume no rebuttal call. `evidence_required` marks disagreements blocked by missing comparable inputs or by a lack of cited evidence and explicit gaps across participants. The inspector shows the affected roles and missing inputs.
+
+### Comparing releases
+
+Use a new private directory containing `baseline.json` in the manifest format above, including each baseline debate UUID. Use saved free-mode debates with a model pin and the original M6 run. Complete the baseline before upgrading. Repeat the same round cap or increase the server maximum to accommodate it.
+
+```powershell
+$dir = "_dev/debate/paired-review"
+& $py -m Aspire_Debate.paired replay $dir --batch review-v3 --delay 60
+& $py -m Aspire_Debate.paired report $dir
+```
+
+Replay uses `X-Evaluation-Model`, `round_cap` and `retry_missing=false` to hold the model, maximum rounds and eligible starting roles fixed. The API rejects conflicting pins and caps above the server setting. Run recovery comparisons separately by submitting the same partial M6 parent with recovery enabled under a fresh key.
+
+The report checks the parent IDs, positions, model, weights and policy. `paired.csv` records completion, role turns, API attempts, end-to-end elapsed seconds including queue time, claim labels and constraints. An empty claim metric indicates a missing measurement. Model failures and retained replies exclude a pair from blind scoring. For eligible pairs, give reviewers `blind.json` and `ratings.csv`. Keep `answer-key.csv` private until ratings are complete. Score evidence support, constraint handling, actionability and uncertainty from 1 to 5. Compare the scores within each pair and report the eligible sample size.

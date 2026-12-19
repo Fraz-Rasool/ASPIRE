@@ -28,7 +28,7 @@ def load(path):
             or not c["pin"]
         ):
             raise ValueError("Invalid case, group or missing model pin")
-        for field in ("rag", "agent", "debate"):
+        for field in ("rag", "agent", "debate", "candidate"):
             if field in c:
                 UUID(c[field])
     return cases
@@ -68,7 +68,11 @@ def review(c, row):
         raise ValueError("Wrong parent, run or policy for " + c["case"])
     initial = row["initial"]
     weights = policy["weights"]
-    baseline = score(initial, weights)
+    baseline = (
+        score(initial, weights)
+        if len(initial) >= 2
+        else {"stance": "", "agreement": ""}
+    )
     result = row["output"]
     events = row["events"]
     revisions = [e for e in events if e["stage"] != "check"]
@@ -150,7 +154,8 @@ def review(c, row):
         "final_conflicts": len(result["conflicts"]) if result else "",
         "check_failures": sum(bool(e["payload"]["detection_error"]) for e in checks),
         "carried": sum(e["payload"]["source"] == "carried" for e in revisions),
-        "replies": len(revisions),
+        "replies": sum(e["payload"]["source"] != "unchanged" for e in revisions),
+        "skipped": sum(e["payload"]["source"] == "unchanged" for e in revisions),
         "calls": len(row["usage"]),
         "limited": result["limited_evidence"] if result else "",
         "errors": ",".join(sorted(set(errors))),
@@ -235,10 +240,13 @@ def report(directory, rows):
         ]
     )
     for r in rows:
+        before = (
+            f"{r['initial_agreement']:.1%}" if r["initial_agreement"] != "" else "…"
+        )
         after = f"{r['final_agreement']:.1%}" if r["status"] == "complete" else "…"
         outcome = r["errors"] or r["stop"] or r["status"]
         lines.append(
-            f"| [{r['case']}]({r['link']}) | {r['roles']} | {r['rounds']} | {r['initial_agreement']:.1%} → {after} | {r['final_conflicts']} | {outcome} |"
+            f"| [{r['case']}]({r['link']}) | {r['roles']} | {r['rounds']} | {before} → {after} | {r['final_conflicts']} | {outcome} |"
         )
     (directory / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines[:15]))
@@ -252,7 +260,7 @@ def main():
     parser.add_argument(
         "--directory", type=Path, default=Path("_dev/debate/evaluation")
     )
-    parser.add_argument("--batch", default="m7-replay-v2")
+    parser.add_argument("--batch", default="m7-replay-v3")
     args = parser.parse_args()
     d = args.directory
     with httpx.Client(base_url=BASE, trust_env=False, timeout=60) as client:

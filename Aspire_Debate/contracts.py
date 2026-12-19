@@ -11,6 +11,8 @@ Stance = Literal["proceed", "pilot", "investigate", "defer", "reject"]
 
 class Start(Contract):
     agent_run_id: UUID
+    retry_missing: bool = True
+    round_cap: int | None = Field(default=None, ge=1, le=3, strict=True)
 
 
 class Position(Contract):

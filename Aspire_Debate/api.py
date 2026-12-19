@@ -13,7 +13,7 @@ from .recovery import prepare
 router = APIRouter(prefix="/api/debate")
 
 
-async def submit_job(c, parent, key):
+async def submit_job(c, parent, key, *, retry_missing=True, pin="", round_cap=None):
     row = await (
         await c.execute(
             """SELECT a.status,a.rag_run_id,a.policy,r.output
@@ -32,7 +32,21 @@ async def submit_job(c, parent, key):
             422, "Need at least two valid positions on one saved proposal"
         ) from exc
     try:
-        policy = policy_for(row["policy"])
+        original = row["policy"]
+        if pin and (
+            original.get("pin") not in (None, "", pin)
+            or original.get("evaluation")
+            and not original.get("pin")
+        ):
+            raise ValueError("Incompatible evaluation pin")
+        policy = policy_for({**original, "pin": pin or original.get("pin")})
+        if round_cap is not None:
+            if round_cap > policy["max_rounds"]:
+                raise ValueError("Requested rounds exceed configured maximum")
+            policy["max_rounds"] = round_cap
+        policy["retry_missing"] = retry_missing
+        if not retry_missing:
+            inputs["retry_packets"] = {}
         original_mode = row["policy"].get("mode", "free")
         if inputs["retry_packets"]:
             if policy["mode"] == "fallback":
@@ -46,6 +60,8 @@ async def submit_job(c, parent, key):
         raise HTTPException(409, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
+    if len(inputs["positions"]) + len(inputs["retry_packets"]) < 2:
+        raise HTTPException(422, "At least two eligible roles required")
     saved = await (
         await c.execute(
             """INSERT INTO agents.debate_runs
@@ -65,10 +81,18 @@ async def submit_job(c, parent, key):
 async def submit(
     request: Request,
     body: Start,
+    pin: str = Header(default="", alias="X-Evaluation-Model"),
     idempotency_key: str = Header(min_length=1, max_length=120),
 ):
     async with request.app.state.pool.connection() as c, c.transaction():
-        return await submit_job(c, body.agent_run_id, idempotency_key)
+        return await submit_job(
+            c,
+            body.agent_run_id,
+            idempotency_key,
+            retry_missing=body.retry_missing,
+            pin=pin,
+            round_cap=body.round_cap,
+        )
 
 
 @router.get("/runs/{run}")
