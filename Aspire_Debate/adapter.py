@@ -28,7 +28,7 @@ def legacy_stance(text):
     return "investigate"
 
 
-def adapt(output, roles):
+def adapt(output, roles, *, minimum=2):
     scenario = Scenario.model_validate(output["scenario"])
     proposal = f"{scenario.title} — {scenario.description}"
     if not scenario.title.strip() or len(set(re.findall(r"\w+", proposal))) < 2:
@@ -92,7 +92,7 @@ def adapt(output, roles):
             continue
         positions[role] = pos.model_dump()
         sources[role] = valid
-    if len(positions) < 2:
+    if len(positions) < minimum:
         raise ValueError(
             "At least two valid M6 positions on the same proposal are required"
         )

@@ -4,7 +4,7 @@ from Aspire_Global_RAG import config
 
 WEIGHTS = {"ceo": 0.30, "finance": 0.30, "marketing": 0.20, "product": 0.20}
 SCORES = {"proceed": 1, "pilot": 0.5, "investigate": 0, "defer": -0.5, "reject": -1}
-VERSION = "srs2-debate-v2"
+VERSION = "srs2-debate-v3"
 
 
 def settings():

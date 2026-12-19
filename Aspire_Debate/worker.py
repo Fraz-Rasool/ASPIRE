@@ -7,6 +7,7 @@ from . import graph, store
 from .debate import Debate
 from .fusion import fuse
 from .provider import requester
+from .recovery import recover
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +35,10 @@ async def process(pool, job):
     async def save(n, stage, payload):
         await store.record(pool, job, n, stage, payload)
 
+    await recover(pool, job)
+    if len(job["inputs"]["positions"]) < 2:
+        await store.finish(pool, job, error="InsufficientRoles")
+        return
     debate = Debate(job, requester(pool, job), save, existing)
     state = await graph.run(debate)
     await store.finish(pool, job, output=fuse(job, state))

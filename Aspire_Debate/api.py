@@ -6,9 +6,9 @@ from psycopg.types.json import Jsonb
 from Aspire_Agents.store import results
 
 from . import store
-from .adapter import adapt
 from .contracts import Start
 from .provider import policy_for
+from .recovery import prepare
 
 router = APIRouter(prefix="/api/debate")
 
@@ -26,13 +26,22 @@ async def submit_job(c, parent, key):
     if row["status"] in ("queued", "running"):
         raise HTTPException(409, "Wait for the agent run to finish")
     try:
-        inputs = adapt(row["output"], await results(c, parent))
+        inputs = prepare(row["output"], await results(c, parent))
     except (ValueError, TypeError, KeyError) as exc:
         raise HTTPException(
             422, "Need at least two valid positions on one saved proposal"
         ) from exc
     try:
         policy = policy_for(row["policy"])
+        original_mode = row["policy"].get("mode", "free")
+        if inputs["retry_packets"]:
+            if policy["mode"] == "fallback":
+                policy["retry_mode"] = original_mode
+            elif original_mode not in (policy["mode"], "fallback"):
+                inputs["recovery"] = {
+                    role: "incompatible_mode" for role in inputs["retry_packets"]
+                }
+                inputs["retry_packets"] = {}
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     except RuntimeError as exc:
@@ -69,6 +78,7 @@ async def inspect(request: Request, run: UUID):
             await c.execute(
                 """SELECT id,agent_run_id,rag_run_id,policy,status,created,finished,
             inputs->'proposal' AS proposal,inputs->'positions' AS initial, inputs->'excluded' AS excluded,
+            inputs->'recovery' AS recovery,inputs->'recovered' AS recovered,
             output,error FROM agents.debate_runs WHERE id=%s""",
                 (run,),
             )

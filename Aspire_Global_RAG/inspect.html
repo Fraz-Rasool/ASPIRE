@@ -50,6 +50,7 @@ function clearDebate(){
 function showDebate(){
  if(!debate)return add('aside','Open an agent analysis and start a debate.');
  const result=debate.output;
+ for(const [role,status] of Object.entries(debate.recovery||{}))add('p',role.toUpperCase()+' recovery · '+status);
  add('h2','Debate timeline');
  add('p',debate.proposal);
  if(debate.excluded.length)add('aside','Missing roles · '+debate.excluded.join(', '));
@@ -74,7 +75,7 @@ function showDebate(){
    add('p','Weight '+(result.effective_weights[role]*100).toFixed(1)+'% · Score '+result.scores[role],box);
    add('p',p.reason,box);
    add('small','Objection · '+p.objection,box);
-   const original=analysis?.roles[role], packet=original?.packet;
+   const original=debate.recovered?.[role]||analysis?.roles[role], packet=original?.packet;
    const review=original?.decision?.review;
    if(review)add('p','Original decision trigger · '+review.trigger,box);
    if(!p.refs.length)add('small','No cited evidence for this role',box);
@@ -207,7 +208,7 @@ async function analyze(id,savedDebate){
     render()
    }
    if(!['queued','running'].includes(row.status)){
-    get('debate').disabled=Object.values(row.roles).filter(r=>r.decision).length<2;
+    get('debate').disabled=false;
     if(savedDebate)openDebate(savedDebate);
     break;
    }
