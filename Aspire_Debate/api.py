@@ -1,0 +1,75 @@
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Header, HTTPException, Request
+from psycopg.types.json import Jsonb
+
+from Aspire_Agents.store import results
+
+from . import store
+from .adapter import adapt
+from .configuration import ACTIVE
+from .contracts import Start
+
+router = APIRouter(prefix="/api/debate")
+
+
+async def submit_job(c, parent, key):
+    row = await (
+        await c.execute(
+            """SELECT a.status,a.rag_run_id,a.policy,r.output
+        FROM agents.runs a JOIN rag.runs r ON r.id=a.rag_run_id WHERE a.id=%s""",
+            (parent,),
+        )
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "Unknown agent run")
+    if row["status"] in ("queued", "running"):
+        raise HTTPException(409, "Wait for the agent run to finish")
+    try:
+        inputs = adapt(row["output"], await results(c, parent))
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(
+            422, "Need at least two valid positions on one saved proposal"
+        ) from exc
+    policy = {**ACTIVE, "pin": row["policy"].get("pin", "")}
+    saved = await (
+        await c.execute(
+            """INSERT INTO agents.debate_runs
+        (id,agent_run_id,rag_run_id,request_key,policy,inputs)
+        VALUES(%s,%s,%s,%s,%s,%s)
+        ON CONFLICT(request_key) DO UPDATE SET request_key=excluded.request_key
+        RETURNING id,agent_run_id,policy""",
+            (uuid4(), parent, row["rag_run_id"], key, Jsonb(policy), Jsonb(inputs)),
+        )
+    ).fetchone()
+    if saved["agent_run_id"] != parent or saved["policy"] != policy:
+        raise HTTPException(409, "Key already used with a different input or policy")
+    return {"debate_run_id": saved["id"], "url": "/api/debate/runs/" + str(saved["id"])}
+
+
+@router.post("/runs", status_code=202)
+async def submit(
+    request: Request,
+    body: Start,
+    idempotency_key: str = Header(min_length=1, max_length=120),
+):
+    async with request.app.state.pool.connection() as c, c.transaction():
+        return await submit_job(c, body.agent_run_id, idempotency_key)
+
+
+@router.get("/runs/{run}")
+async def inspect(request: Request, run: UUID):
+    async with request.app.state.pool.connection() as c:
+        row = await (
+            await c.execute(
+                """SELECT id,agent_run_id,rag_run_id,policy,status,created,finished,
+            inputs->'proposal' AS proposal,inputs->'positions' AS initial, inputs->'excluded' AS excluded,
+            output,error FROM agents.debate_runs WHERE id=%s""",
+                (run,),
+            )
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Unknown debate")
+        row["events"] = await store.events(c, run)
+        row["round"] = max((e["round"] for e in row["events"]), default=0)
+        return row

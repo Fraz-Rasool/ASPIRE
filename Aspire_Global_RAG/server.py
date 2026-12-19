@@ -15,6 +15,7 @@ from psycopg.types.json import Jsonb
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from Aspire_Agents.api import router as agents_router
+from Aspire_Debate.api import router as debate_router
 from . import config as cfg
 from . import db, graph, package
 from .scenario import ASSUMPTIONS, CONSTRAINTS, Scenario
@@ -127,6 +128,7 @@ async def lifespan(app):
 
 app = FastAPI(title="ASPIRE Global RAG", lifespan=lifespan)
 app.include_router(agents_router)
+app.include_router(debate_router)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
 )
