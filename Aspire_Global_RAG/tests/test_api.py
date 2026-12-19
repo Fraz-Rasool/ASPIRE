@@ -10,6 +10,7 @@ from Aspire_Global_RAG import db, server
 def test_run_and_repeat(monkeypatch):
     import time
 
+    from Aspire_Agents import worker as agent_worker
     from Aspire_Global_RAG import ingestion, planning
     from Aspire_Global_RAG.evaluate import validate
 
@@ -19,6 +20,8 @@ def test_run_and_repeat(monkeypatch):
     async def empty(*args, **kwargs):
         return dict(observations=[], evidence=[], cutoff="date", retrieval={})
 
+    # This isolated RAG test must never claim live agent jobs in the shared local database.
+    monkeypatch.setattr(agent_worker, "worker", offline)
     monkeypatch.setattr(planning, "complete", offline)
     monkeypatch.setattr(ingestion, "retrieve", empty)
     monkeypatch.setattr(server.cfg, "EXTERNAL", False)

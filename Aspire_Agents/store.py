@@ -18,7 +18,7 @@ async def claim(pool):
             status='running',attempts=attempts+1 FROM candidate,rag.runs r
           WHERE a.id=candidate.id AND r.id=a.rag_run_id
           RETURNING a.*,r.output""",
-                (config.LLM_MODE, config.EVALUATION_MODE, config.PIN, uuid4()),
+                (config.AGENT_LLM_MODE, config.EVALUATION_MODE, config.PIN, uuid4()),
             )
         ).fetchone()
 

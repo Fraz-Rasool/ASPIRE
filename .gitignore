@@ -16,3 +16,35 @@ Aspire Dataset/
 **/runtime/
 **/snapshots/
 **/outputs/
+
+# Local Python environments and caches
+venv/
+.cache/
+*.egg-info/
+
+# ASPIRE workspace assets and private data
+/Mockups Diagrams Dataset/
+/Chats Context and Md files/
+**/chroma/
+**/chromadb/
+**/backups/
+
+# Keep downloaded sources, playbooks and results outside the agent package.
+# Aspire_Agents/tests holds synthetic fixtures and stays tracked.
+/Aspire_Agents/.local/
+/Aspire_Agents/sources/
+/Aspire_Agents/playbooks/
+/Aspire_Agents/benchmarks/
+/Aspire_Agents/benchmarks.csv
+/Aspire_Agents/Finance benchmarks.xlsx
+/Aspire_Agents/review/
+
+# Local configuration and secret files
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials.json
+*[Aa][Pp][Ii]*[Kk][Ee][Yy]*.txt

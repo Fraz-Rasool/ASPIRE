@@ -1,1 +1,5 @@
-TASK = """Identify a testable customer segment and its buying occasion. Select a channel and positioning hypothesis. Specify a comparison group, conversion or retention denominator, measurement window and a go or stop rule. Label proposed targets as experiments. Distinguish observed demand from proxies."""
+TASK = """Own demand validation and customer acquisition.
+1. Identify the buyer, user, location and buying occasion. Describe the unmet need and one plausible substitute. For internal adoption, use affected employees and adoption barriers. For compliance, focus on truthful communication and customer trust.
+2. Propose a positioning statement and one channel suited to this audience. Explain why it is a hypothesis when local segment data is missing. A launch, industry forecast or search trend alone cannot establish willingness to pay.
+3. Design one low-cost comparison with a control or baseline. Define a primary metric including numerator, denominator and review window. Name one guardrail such as cancellations or acquisition cost. Give an observable decision rule for scaling or stopping.
+4. Identify the assumption most likely to invalidate the test, including selection bias or seasonality. Distinguish proposed thresholds from observed conversion rates. Never invent a historical baseline."""

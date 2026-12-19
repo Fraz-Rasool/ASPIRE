@@ -53,6 +53,11 @@ function decision(v){
  add('small','Confidence '+Math.round(100*d.confidence)+'%',box);
  add('p',d.recommendation,box);
  add('strong','Alternative',box);add('p',d.alternative,box);
+ if(d.review){
+  for(const [label,value] of Object.entries({'Stance':d.review.stance,'Measure':d.review.metric,'Decision trigger':d.review.trigger,'Strongest objection':d.review.objection})){
+   add('strong',label,box);add('p',value,box)
+  }
+ }
  for(const c of d.claims){
   const el=add('details','',box);add('summary',c.text,el);
   for(const ref of c.refs){
@@ -84,7 +89,7 @@ async function analyze(id){
    const first=!analysis||row.id!==analysis.id;
    if(first||Object.keys(row.roles).length!==Object.keys(analysis.roles).length||row.status!==analysis.status){
     analysis=row;
-    get('progress').textContent=row.status+' · '+Object.keys(row.roles).length+'/4 roles returned · '+(row.use_playbooks?'Playbooks enabled':'Playbooks disabled');
+    get('progress').textContent=row.status+' · '+Object.values(row.roles).filter(role=>role.decision).length+'/4 decisions returned · '+(row.use_playbooks?'Playbooks enabled':'Playbooks disabled');
     if(first&&!get('view').value)get('view').value='ceo';
     render()
    }
@@ -152,6 +157,6 @@ async function inspect(id){
  }catch(error){get('info').textContent=error.message}finally{get('run').disabled=false}
 }
 get('run').onclick=()=>inspect();get('example').onclick=example;get('view').onchange=render;
-request('catalog').then(r=>{get('mode').textContent=r.policy.version+' · '+r.policy.mode+' · '+(r.policy.external?'Search enabled':'Search off')});
+request('catalog').then(r=>{get('mode').textContent=r.policy.version+' · RAG '+r.policy.mode+' · Agents '+r.agent_mode+' · '+(r.policy.external?'Search enabled':'Search off')});
 if(location.hash)inspect(location.hash.slice(1));else example();
 </script></html>

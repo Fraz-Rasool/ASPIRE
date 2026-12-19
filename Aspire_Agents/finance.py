@@ -93,6 +93,12 @@ def calculate(packet):
     p = data.get("Selling Price")
     c = data.get("Cost per Unit")
     f = data.get("Monthly Operating Costs")
+    if (
+        not p
+        and not c
+        and not any(k in data for k in ("Expected Sales Volume", "Expected Revenue"))
+    ):
+        return
     if not p or not c:
         packet.missing.extend(
             label for label in ("Selling Price", "Cost per Unit") if label not in data
@@ -181,4 +187,8 @@ def prepare(packet, output):
         packet.limitations.append("Comparable benchmark table unavailable")
 
 
-TASK = """Assess affordability, the downside and the cash constraint. Use only the supplied calculated outputs for unit economics. Explain their assumptions and reference the relevant C keys. Label every benchmark with geography, sector and period, and flag proxies. Identify what input prevents break-even or cash analysis when absent. Never infer a company margin from a sector aggregate."""
+TASK = """Own cash exposure, affordability and downside risk.
+1. Choose the correct financial question. For internal adoption compare implementation and recurring costs with time saved. For a safety issue compare remediation costs and exposure. Use unit economics only for sales and production decisions.
+2. Use C for calculated results, cite the corresponding keys and preserve currency, denominator and period. When available, interpret contribution and break-even, including whether verified demand or capacity can cover fixed costs. Never reconstruct unsupported arithmetic or assume margin equals cash flow.
+3. Test one adverse driver such as slower payment, weaker demand or higher costs. Describe its direction and the input required for a numeric stress test. Treat the stated investment cap as a limit. Require a cost estimate before asserting feasibility.
+4. Distinguish external benchmark geographies, sector proxies and periods from the owner's results. Name the most important missing quote or cash input and a specific stop or proceed condition. Avoid requesting selling prices for an internal cost-saving decision."""

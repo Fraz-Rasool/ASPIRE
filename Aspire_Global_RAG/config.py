@@ -16,6 +16,9 @@ def flag(key, default=False):
 
 LIVE_MODE = flag("LIVE_MODE")
 LLM_MODE = os.getenv("LLM_MODE", "free")
+AGENT_LLM_MODE = os.getenv("AGENT_LLM_MODE") or LLM_MODE
+if AGENT_LLM_MODE not in {"free","paid","fallback"}:
+    raise ValueError("AGENT_LLM_MODE must be free, paid or fallback")
 EVALUATION_MODE = flag("EVALUATION_MODE")
 PIN = os.getenv("PINNED_MODEL", "")
 if LLM_MODE not in {"free", "fallback", "paid"} or (

@@ -37,7 +37,15 @@ class Claim(Contract):
     refs: list[str] = Field(min_length=1, max_length=5)
 
 
+class Review(Contract):
+    stance: Literal["proceed", "pilot", "defer", "reject", "investigate"]
+    metric: str = Field(min_length=3, max_length=400)
+    trigger: str = Field(min_length=3, max_length=500)
+    objection: str = Field(min_length=3, max_length=500)
+
+
 class Decision(Contract):
+    review: Review | None = None
     recommendation: str = Field(min_length=1, max_length=1400)
     alternative: str = Field(min_length=1, max_length=900)
     claims: list[Claim] = Field(max_length=5)

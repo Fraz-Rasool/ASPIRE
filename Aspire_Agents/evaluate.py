@@ -20,7 +20,12 @@ from .holdouts import REVIEW
 async def run_pair(pool, graph, parent, key, pin, enabled):
     owner = uuid.uuid4()
     async with pool.connection() as c:
-        policy = dict(parent["policy"], pin=pin, agent_evaluation=True)
+        policy = dict(
+            parent["policy"],
+            pin=pin,
+            agent_evaluation=True,
+            agent_prompt=worker.runner.PROMPT_VERSION,
+        )
         job = await (
             await c.execute(
                 """INSERT INTO agents.runs(id,rag_run_id,request_key,policy,use_playbooks,owner,status,lease_until,attempts)
@@ -74,7 +79,11 @@ def audit(role, result, enabled):
 
 
 async def evaluate(args):
-    if config.LLM_MODE != "free" or not routes("free", args.pin):
+    if (
+        config.AGENT_LLM_MODE != "free"
+        or config.LLM_MODE != "free"
+        or not routes("free", args.pin)
+    ):
         raise ValueError("Select a configured free model")
     REVIEW.mkdir(exist_ok=True, parents=True)
     async with db.resources() as (pool, _):

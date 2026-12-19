@@ -148,6 +148,7 @@ async def catalog():
         assumptions=ASSUMPTIONS,
         constraints=CONSTRAINTS,
         custom=True,
+        agent_mode=cfg.AGENT_LLM_MODE,
         policy=POLICY,
         worker_running=not app.state.worker.done(),
     )

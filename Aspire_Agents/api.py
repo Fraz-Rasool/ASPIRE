@@ -3,11 +3,12 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Header, HTTPException, Request
 from psycopg.types.json import Jsonb
 
-from Aspire_Common.llm_gateway import routes
+from Aspire_Common.llm_gateway import paid_ready, routes
 from Aspire_Global_RAG import config
 
 from .adapter import packets
 from .contracts import Start
+from .runner import PROMPT_VERSION
 from .store import results
 
 router = APIRouter(prefix="/api/agents")
@@ -36,13 +37,14 @@ async def submit(
         except (KeyError, TypeError, ValueError):
             raise HTTPException(422, "Invalid saved packet")
         policy = parent["policy"].copy()
-        mode = policy.get("mode")
-        if mode != config.LLM_MODE or (
-            policy.get("evaluation") and not policy.get("pin")
+        mode = config.AGENT_LLM_MODE
+        if policy.get("evaluation") and (
+            not policy.get("pin") or mode != policy.get("mode")
         ):
-            raise HTTPException(
-                409, "Parent provider policy incompatible with active mode"
-            )
+            raise HTTPException(409, "Evaluation requires the original provider policy")
+        if policy.get("pin") and not routes(mode, policy["pin"]):
+            raise HTTPException(409, "Agent mode incompatible with pinned parent")
+        policy.update(mode=mode, agent_prompt=PROMPT_VERSION)
         if config.EVALUATION_MODE and (
             not policy.get("evaluation") or policy.get("pin") != config.PIN
         ):
@@ -51,6 +53,11 @@ async def submit(
             if policy.get("pin") not in ("", None, pin) or not routes(mode, pin):
                 raise HTTPException(422, "Incompatible pin")
             policy["pin"] = pin
+        if mode == "paid" and not paid_ready(policy.get("pin", "")):
+            raise HTTPException(
+                503,
+                "Configure PAID_ROUTES, credentials and MONTHLY_USD for paid agents",
+            )
         row = await (
             await c.execute(
                 """INSERT INTO agents.runs(id,rag_run_id,request_key,policy,use_playbooks)
@@ -66,7 +73,11 @@ async def submit(
             )
         ).fetchone()
         if (
-            row["policy"] != policy
+            dict(
+                row["policy"],
+                agent_prompt=row["policy"].get("agent_prompt", PROMPT_VERSION),
+            )
+            != policy
             or row["rag_run_id"] != body.rag_run_id
             or row["use_playbooks"] != body.use_playbooks
         ):
