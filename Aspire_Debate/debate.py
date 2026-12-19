@@ -1,0 +1,120 @@
+import asyncio
+from . import prompts
+from .contradictions import Findings, identify
+from .contracts import Revision
+from Aspire_Agents.runner import money
+
+
+class Debate:
+    def __init__(self, job, ask, save, events):
+        self.data = job["inputs"]
+        self.limit = job["policy"]["max_rounds"]
+        self.ask = ask
+        self.save = save
+        self.saved = {(e["round"], e["stage"]): e["payload"] for e in events}
+
+    def snapshot(self, positions):
+        return {
+            "proposal": self.data["proposal"],
+            "scope": self.data["scenario"]["geography"],
+            "positions": {
+                r: {
+                    k: p[k]
+                    for k in ("stance", "reason", "objection", "constraints", "limited")
+                }
+                for r, p in positions.items()
+            },
+        }
+
+    async def check(self, n, positions):
+        if (n, "check") in self.saved:
+            return self.saved[n, "check"]
+        error = None
+        try:
+            raw = await self.ask(
+                n, "check", prompts.messages(prompts.CHECK, self.snapshot(positions)), 0
+            )
+            conflicts = identify(positions, Findings.model_validate_json(raw))
+        except (ValueError, RuntimeError, TimeoutError, TypeError) as exc:
+            error = type(exc).__name__
+            conflicts = identify(positions, Findings(disputes=[]))
+        result = {"conflicts": conflicts, "detection_error": error}
+        await self.save(n, "check", result)
+        return result
+
+    async def revise(self, n, role, positions, check):
+        if (n, role) in self.saved:
+            return self.saved[n, role]
+        old = positions[role]
+        issues = {k: v["issue"] for k, v in check["conflicts"].items()}
+        if not issues:
+            issues = {
+                "verification": "Conflict detection unavailable. Compare your recommendation with peers and flag unresolved issues."
+            }
+        sources = self.data["sources"][role]
+        allowed = {f"S{i}": ref for i, ref in enumerate(old["refs"], 1)}
+        facts = {
+            k: str(sources[ref].get("text") or sources[ref])[:420]
+            for k, ref in allowed.items()
+        }
+        data = {
+            **self.snapshot(positions),
+            "role": role,
+            "issues": issues,
+            "sources": facts,
+            "constraints": self.data["scenario"]["constraints"],
+            "assumptions": self.data["scenario"]["assumptions"],
+            "gaps": old["gaps"][:5],
+        }
+        messages = prompts.messages(prompts.REVISE, data)
+        result = None
+        for attempt in range(2):
+            try:
+                raw = await self.ask(n, role, messages, attempt)
+                reply = Revision.model_validate_json(raw)
+                if (
+                    set(reply.addressed) - issues.keys()
+                    or set(reply.refs) - allowed.keys()
+                    or (allowed and not reply.refs)
+                ):
+                    raise ValueError(
+                        "Copy source IDs from sources and conflict IDs from issues"
+                    )
+                if old["limited"] and reply.stance == "proceed":
+                    raise ValueError("Respect limited evidence")
+                if list(money(reply.reason + " " + reply.objection)):
+                    raise ValueError("Keep monetary amounts in the saved evidence only")
+                result = {
+                    **old,
+                    "source": "revision",
+                    "stance": reply.stance,
+                    "reason": reply.reason,
+                    "objection": reply.objection,
+                    "refs": [allowed[k] for k in dict.fromkeys(reply.refs)],
+                    "addressed": reply.addressed,
+                    "error": None,
+                }
+                break
+            except ValueError as exc:
+                error = type(exc).__name__
+                messages = messages + [
+                    {"role": "assistant", "content": raw[:2600]},
+                    {
+                        "role": "user",
+                        "content": "Correct the JSON. Match the required shape, use exact IDs, avoid amounts and respect the evidence limit.",
+                    },
+                ]
+            except (RuntimeError, TimeoutError, TypeError) as exc:
+                error = type(exc).__name__
+                break
+        if result is None:
+            result = {**old, "source": "carried", "error": error, "addressed": []}
+        await self.save(n, role, result)
+        return result
+
+    async def round(self, n, positions, check):
+        roles = sorted(positions)
+        replies = await asyncio.gather(
+            *(self.revise(n, r, positions, check) for r in roles)
+        )
+        return dict(zip(roles, replies))
