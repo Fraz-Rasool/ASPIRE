@@ -88,6 +88,8 @@ function showDebate(){
     add('pre',source?pretty(source):'Source unavailable',el);
    }
   }
+  for(const [key,check] of Object.entries(result.claim_checks||{}))expand(key+' · '+check.status+' · '+check.text,check);
+  for(const [key,detail] of Object.entries(result.comparisons||{}))expand('Scenario comparison · '+key+' · '+detail.status,detail);
   if(result.gaps.length)add('p','Missing inputs · '+result.gaps.join(' · '));
   for(const [id,value] of Object.entries(result.constraints))add('p','Constraint '+id+' · '+value);
  }

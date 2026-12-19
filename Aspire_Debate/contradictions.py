@@ -7,6 +7,7 @@ from Aspire_Global_RAG.scenario import Contract
 
 from .constraints import assessment
 from .contracts import Conflict
+from .verification import Verdict
 
 
 class Dispute(Contract):
@@ -16,6 +17,7 @@ class Dispute(Contract):
 
 
 class Findings(Contract):
+    verdicts: list[Verdict] = Field(default_factory=list, max_length=20)
     disputes: list[Dispute] = Field(max_length=6)
 
 

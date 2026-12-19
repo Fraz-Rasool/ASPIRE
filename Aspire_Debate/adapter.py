@@ -90,7 +90,10 @@ def adapt(output, roles, *, minimum=2):
         except (ValueError, TypeError, KeyError):
             invalid.append(role)
             continue
-        positions[role] = pos.model_dump()
+        positions[role] = {
+            **pos.model_dump(),
+            "claims": [claim.model_dump() for claim in d.claims],
+        }
         sources[role] = valid
     if len(positions) < minimum:
         raise ValueError(

@@ -1,5 +1,6 @@
 from .consensus import score
 from .constraints import checks
+from .limits import evaluate_limits
 
 
 def fuse(job, state):
@@ -7,6 +8,14 @@ def fuse(job, state):
     inputs = job["inputs"]
     metrics = score(positions, job["policy"]["weights"])
     statuses = checks(positions, inputs["scenario"])
+    comparisons = evaluate_limits(inputs["scenario"])
+    for key, detail in comparisons.items():
+        if statuses[key] != "violated":
+            statuses[key] = detail["status"]
+    questionable = any(
+        c["status"] != "supported"
+        for c in state["check"].get("claim_checks", {}).values()
+    )
     partial = len(positions) < 4
     limited = any(p["limited"] for p in positions.values())
     conflicts = state["check"]["conflicts"]
@@ -19,6 +28,8 @@ def fuse(job, state):
         action = "Review incomplete participation or verification before committing."
     elif conflicts:
         action = "Resolve remaining disagreements before committing."
+    elif questionable:
+        action = "Verify disputed or unconfirmed claims before committing."
     elif limited:
         action = "Validate the missing evidence before full commitment."
     else:
@@ -48,6 +59,7 @@ def fuse(job, state):
         "excluded": inputs["excluded"],
         "carried": carried,
         "constraints": statuses,
+        "comparisons": comparisons,
         "limited_evidence": limited,
         "confidence_cap": min(p["cap"] for p in positions.values()),
         "limitations": inputs["limitations"],
@@ -55,6 +67,7 @@ def fuse(job, state):
         "summary": " ".join(clauses),
         "review_required": bool(
             partial
+            or questionable
             or carried
             or conflicts
             or limited

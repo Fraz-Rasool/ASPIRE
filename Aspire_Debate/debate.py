@@ -3,7 +3,7 @@ import re
 
 from Aspire_Agents.runner import money
 
-from . import prompts
+from . import prompts, verification
 from .contracts import Revision
 from .contradictions import Findings, identify
 
@@ -32,16 +32,27 @@ class Debate:
     async def check(self, n, positions):
         if (n, "check") in self.saved:
             return self.saved[n, "check"]
+        bundle = verification.evidence(self.data, positions)
+        verdicts = []
         error = None
         try:
             raw = await self.ask(
-                n, "check", prompts.messages(prompts.CHECK, self.snapshot(positions)), 0
+                n,
+                "check",
+                prompts.messages(prompts.CHECK, {**self.snapshot(positions), **bundle}),
+                0,
             )
-            conflicts = identify(positions, Findings.model_validate_json(raw))
+            findings = Findings.model_validate_json(raw)
+            conflicts = identify(positions, findings)
+            verdicts = findings.verdicts
         except (ValueError, RuntimeError, TimeoutError, TypeError) as exc:
             error = type(exc).__name__
             conflicts = identify(positions, Findings(disputes=[]))
-        result = {"conflicts": conflicts, "detection_error": error}
+        result = {
+            "conflicts": conflicts,
+            "detection_error": error,
+            "claim_checks": verification.assess(bundle, verdicts),
+        }
         await self.save(n, "check", result)
         return result
 
@@ -100,6 +111,7 @@ class Debate:
                 result = {
                     **old,
                     "source": "revision",
+                    "claims": [],
                     "stance": reply.stance,
                     "reason": reply.reason,
                     "objection": reply.objection,
