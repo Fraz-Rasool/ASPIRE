@@ -114,9 +114,15 @@ async def lifespan(app):
         compiled = graph.build(pool, saver, deliver, discover if cfg.EXTERNAL else None)
         task = asyncio.create_task(worker(pool, compiled))
         app.state.worker = task
-        yield
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+        from Aspire_Agents.worker import worker as run_agents
+
+        agent_task = asyncio.create_task(run_agents(pool))
+        try:
+            yield
+        finally:
+            for background in (agent_task, task):
+                background.cancel()
+            await asyncio.gather(task, agent_task, return_exceptions=True)
 
 
 app = FastAPI(title="ASPIRE Global RAG", lifespan=lifespan)

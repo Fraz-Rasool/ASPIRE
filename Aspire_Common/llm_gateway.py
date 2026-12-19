@@ -56,17 +56,21 @@ async def complete(pool, run, operation, messages, mode, pin="", *, agent=False)
                     model=model,
                     api_key=os.environ[key],
                     messages=messages,
-                    temperature=0,
+                    **(
+                        {}
+                        if model == "gemini/gemini-3.5-flash-lite"
+                        else {"temperature": 0}
+                    ),
                     max_tokens=1400 if agent else 700,
                     **(
                         {"response_format": {"type": "json_object"}}
-                        if agent and model.startswith("groq/")
+                        if agent and model.startswith(("groq/", "gemini/"))
                         else {}
                     ),
                     num_retries=0,
-                    timeout=15,
+                    timeout=42 if agent else 15,
                 ),
-                20,
+                48 if agent else 20,
             )
             content = response.choices[0].message.content
             charge = response._hidden_params.get("response_cost") if bound else 0
@@ -76,6 +80,19 @@ async def complete(pool, run, operation, messages, mode, pin="", *, agent=False)
                 return content
         except Exception as exc:
             code = getattr(exc, "status_code", None)
+            if (
+                agent
+                and pin
+                and not bound
+                and code == 429
+                and not operation.endswith("-retry")
+                and "day" not in str(exc).lower()
+            ):
+                await settle(pool, run, call, 0, status="failed")
+                await asyncio.sleep(35)
+                return await complete(
+                    pool, run, operation + "-retry", messages, mode, pin, agent=True
+                )
             if not bound or code in (400, 401, 403, 404, 429):
                 await settle(pool, run, call, 0, status="failed")
             if (

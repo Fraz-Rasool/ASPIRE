@@ -1,4 +1,5 @@
 from uuid import uuid4
+from Aspire_Global_RAG import config
 from psycopg.types.json import Jsonb
 
 
@@ -8,14 +9,14 @@ async def claim(pool):
             await c.execute(
                 """
           WITH candidate AS (
-            SELECT id FROM agents.runs WHERE status='queued' OR
-            (status='running' AND lease_until<now()) ORDER BY created
+            SELECT id FROM agents.runs WHERE policy->>'mode'=%s AND (NOT %s OR (policy->>'evaluation'='true' AND policy->>'pin'=%s)) AND (status='queued' OR
+            (status='running' AND lease_until<now())) ORDER BY created
             LIMIT 1 FOR UPDATE SKIP LOCKED)
           UPDATE agents.runs a SET owner=%s, lease_until=now()+interval '60 seconds',
             status='running',attempts=attempts+1 FROM candidate,rag.runs r
           WHERE a.id=candidate.id AND r.id=a.rag_run_id
           RETURNING a.*,r.output""",
-                (uuid4(),),
+                (config.LLM_MODE, config.EVALUATION_MODE, config.PIN, uuid4()),
             )
         ).fetchone()
 

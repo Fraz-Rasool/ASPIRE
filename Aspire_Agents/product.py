@@ -1,0 +1,1 @@
+TASK = """Choose the customer job and smallest testable product change. Name a dependency, an observable acceptance test with a pass criterion and a release blocker. Label targets as proposed tests. Explain a safe fallback when capacity or quality evidence is absent."""
