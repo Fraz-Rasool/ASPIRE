@@ -1,6 +1,7 @@
 """Resolve saved RAG IDs without treating comparisons as direct evidence."""
 
 from Aspire_Global_RAG.scenario import ROLES, Scenario
+
 from .contracts import Packet
 
 

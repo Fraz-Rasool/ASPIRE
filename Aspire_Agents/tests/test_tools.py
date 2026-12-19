@@ -1,32 +1,47 @@
 import json
+
 import pytest
+
 from Aspire_Agents import finance, library, retrieve
 from Aspire_Agents.adapter import packets
 from Aspire_Global_RAG.scenario import ROLES
 
 
 def fixture():
-    return dict(
-        scenario={
+    return {
+        "scenario": {
             "scenario_id": "case",
             "title": "Bakery trial",
             "description": "Test this bakery shift against monthly fixed costs in a small city.",
             "assumptions": [
-                dict(
-                    id="p", label="Selling Price", currency="PKR", unit="box", value=600
-                ),
-                dict(
-                    id="c", label="Cost per Unit", currency="PKR", unit="box", value=380
-                ),
-                dict(
-                    id="f", label="Monthly Operating Costs", currency="PKR", value=96000
-                ),
+                {
+                    "id": "p",
+                    "label": "Selling Price",
+                    "currency": "PKR",
+                    "unit": "box",
+                    "value": 600,
+                },
+                {
+                    "id": "c",
+                    "label": "Cost per Unit",
+                    "currency": "PKR",
+                    "unit": "box",
+                    "value": 380,
+                },
+                {
+                    "id": "f",
+                    "label": "Monthly Operating Costs",
+                    "currency": "PKR",
+                    "value": 96000,
+                },
             ],
         },
-        evidence=[dict(id="past", background=True, text="Historical observation")],
-        agent_contexts={r: dict(evidence_refs=["past"]) for r in ROLES},
-        quality=dict(limited_evidence=True, confidence_cap=0.6),
-    )
+        "evidence": [
+            {"id": "past", "background": True, "text": "Historical observation"}
+        ],
+        "agent_contexts": {r: {"evidence_refs": ["past"]} for r in ROLES},
+        "quality": {"limited_evidence": True, "confidence_cap": 0.6},
+    }
 
 
 def test_arithmetic():
@@ -61,14 +76,14 @@ def test_role_index(tmp_path):
             f'<a id="{key}"></a>\n## Title\nInstructions'
         )
         rows.append(
-            dict(
-                agent_role=role,
-                version="1.0",
-                retrievable=True,
-                page=1,
-                section_id=key,
-                title="Title",
-            )
+            {
+                "agent_role": role,
+                "version": "1.0",
+                "retrievable": True,
+                "page": 1,
+                "section_id": key,
+                "title": "Title",
+            }
         )
     index = tmp_path / "sections.json"
     index.write_text(json.dumps(rows))
@@ -89,14 +104,23 @@ def test_benchmark_selection(tmp_path):
 
 
 def test_cross_role_rejected(monkeypatch):
-    import asyncio, httpx
+    import asyncio
+
+    import httpx
 
     async def bad(*args, **kw):
         return httpx.Response(
             200,
             request=httpx.Request("POST", "http://localhost"),
             json={
-                r: [dict(agent_role="ceo", version="1.0", id="ceo-01", text="Test")]
+                r: [
+                    {
+                        "agent_role": "ceo",
+                        "version": "1.0",
+                        "id": "ceo-01",
+                        "text": "Test",
+                    }
+                ]
                 for r in ROLES
             },
         )

@@ -1,8 +1,10 @@
 """Synthetic holdout scenarios reserved for release testing."""
 
-from pathlib import Path
-import json, time
+import json
+import time
+
 import httpx
+
 from Aspire_Global_RAG.config import ROOT
 
 CASES = [
@@ -32,46 +34,46 @@ def generate():
         assert c.get("catalog").json()["policy"]["mode"] == "free"
         for i, (domain, title) in enumerate(CASES, 1):
             key = f"holdout-{i}"
-            scenario = dict(
-                scenario_id=key,
-                domain=domain,
-                geography="Pakistan",
-                title=title,
-                description=f"{title}. Compare a limited trial against delaying the launch. Identify local costs, demand and operational risks.",
-                assumptions=[
-                    dict(
-                        id="p",
-                        label="Selling Price",
-                        value=1200,
-                        currency="PKR",
-                        unit="pack",
-                    ),
-                    dict(
-                        id="c",
-                        label="Cost per Unit",
-                        value=780,
-                        currency="PKR",
-                        unit="pack",
-                    ),
-                    dict(
-                        id="f",
-                        label="Monthly Operating Costs",
-                        value=42000,
-                        currency="PKR",
-                        period="month",
-                    ),
+            scenario = {
+                "scenario_id": key,
+                "domain": domain,
+                "geography": "Pakistan",
+                "title": title,
+                "description": f"{title}. Compare a limited trial against delaying the launch. Identify local costs, demand and operational risks.",
+                "assumptions": [
+                    {
+                        "id": "p",
+                        "label": "Selling Price",
+                        "value": 1200,
+                        "currency": "PKR",
+                        "unit": "pack",
+                    },
+                    {
+                        "id": "c",
+                        "label": "Cost per Unit",
+                        "value": 780,
+                        "currency": "PKR",
+                        "unit": "pack",
+                    },
+                    {
+                        "id": "f",
+                        "label": "Monthly Operating Costs",
+                        "value": 42000,
+                        "currency": "PKR",
+                        "period": "month",
+                    },
                 ]
                 if i == 6
                 else [],
-                constraints=[
-                    dict(
-                        id="budget",
-                        label="Maximum Investment Budget",
-                        value=500000,
-                        currency="PKR",
-                    )
+                "constraints": [
+                    {
+                        "id": "budget",
+                        "label": "Maximum Investment Budget",
+                        "value": 500000,
+                        "currency": "PKR",
+                    }
                 ],
-            )
+            }
             job = (
                 c.post(
                     "runs",

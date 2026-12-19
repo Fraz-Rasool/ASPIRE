@@ -1,12 +1,14 @@
 """Run alongside the existing authenticated read API in the ingestion environment."""
 
-from threading import Lock
 from functools import lru_cache
+from threading import Lock
 from typing import Literal
-from pydantic import BaseModel, Field
-from aspire_ingestion.evidence import app
+
 from aspire_ingestion.embeddings import embedding_model
-from .library import sections, digest, ROOT, BOOKS, VERSION
+from aspire_ingestion.evidence import app
+from pydantic import BaseModel, Field
+
+from .library import BOOKS, ROOT, VERSION, digest, sections
 
 lock = Lock()
 

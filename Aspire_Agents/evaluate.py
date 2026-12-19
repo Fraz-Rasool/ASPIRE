@@ -1,11 +1,19 @@
 """Paired replay against immutable parent records. Exports CSV for blind grading."""
 
-import argparse, asyncio, csv, json, sys, uuid
+import argparse
+import asyncio
+import csv
+import json
+import sys
+import uuid
 from pathlib import Path
+
 from psycopg.types.json import Jsonb
-from Aspire_Global_RAG import config, db
+
 from Aspire_Common.llm_gateway import routes
-from . import worker, store
+from Aspire_Global_RAG import config, db
+
+from . import store, worker
 from .holdouts import REVIEW
 
 
@@ -94,22 +102,36 @@ async def evaluate(args):
                 key = f"paired-{args.tag}-{parent['id']}-{int(enabled)}"
                 dest = REVIEW / (key + ".json")
                 if dest.exists():
+                    existing = json.loads(dest.read_bytes())
+                    if (
+                        existing["model"],
+                        existing["parent"],
+                        existing["enabled"],
+                        existing["case"],
+                    ) != (args.pin, record["id"], enabled, path.stem):
+                        raise ValueError(
+                            "Saved comparison differs. Use a new evaluation tag."
+                        )
                     continue
                 run, roles = await run_pair(pool, graph, parent, key, args.pin, enabled)
                 if set(roles) != set(worker.TASKS):
                     raise RuntimeError("Incomplete worker output")
                 valid = sum(audit(r, v, enabled) for r, v in roles.items())
-                row = dict(
-                    case=path.stem,
-                    run=run,
-                    parent=record["id"],
-                    enabled=enabled,
-                    model=args.pin,
-                    roles=roles,
-                )
+                row = {
+                    "case": path.stem,
+                    "run": run,
+                    "parent": record["id"],
+                    "enabled": enabled,
+                    "model": args.pin,
+                    "roles": roles,
+                }
                 dest.write_text(json.dumps(row), encoding="utf8")
                 print(path.stem, enabled, valid, run, flush=True)
-                failures = failures + 1 if not valid else 0
+                outage = all(
+                    r["error"] in ("RuntimeError", "TimeoutError")
+                    for r in roles.values()
+                )
+                failures = failures + 1 if outage else 0
                 if failures >= 2:
                     raise RuntimeError(
                         "Provider unavailable for two groups. Recheck quota."
@@ -123,7 +145,19 @@ def export(tag):
     ) as f:
         w = csv.writer(f)
         w.writerow(
-            "case run role status recommendation relevance support math constraints uncertainty notes".split()
+            [
+                "case",
+                "run",
+                "role",
+                "status",
+                "recommendation",
+                "relevance",
+                "support",
+                "math",
+                "constraints",
+                "uncertainty",
+                "notes",
+            ]
         )
         for path in sorted(REVIEW.glob("paired-" + tag + "-*.json")):
             item = json.loads(path.read_bytes())
@@ -145,9 +179,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("inputs", nargs="+", type=Path)
     parser.add_argument("--tag", required=True)
+
     parser.add_argument("--pin", required=True)
     parser.add_argument("--pause", type=int, default=5)
     args = parser.parse_args()
+    if not args.tag.isascii() or not args.tag.isalnum():
+        parser.error("Use an alphanumeric evaluation tag")
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     try:

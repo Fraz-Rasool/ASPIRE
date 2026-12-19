@@ -1,6 +1,8 @@
 from typing import Literal
 from uuid import UUID
+
 from pydantic import Field, model_validator
+
 from Aspire_Global_RAG.scenario import Contract, Scenario
 
 Role = Literal["ceo", "finance", "marketing", "product"]

@@ -1,7 +1,8 @@
 """Deterministic calculations. Currency, volume basis and time basis must agree."""
 
-from decimal import Decimal, InvalidOperation, ROUND_CEILING
 import csv
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
+
 from .library import ROOT
 
 DOMAINS = {
@@ -79,14 +80,14 @@ def calculate(packet):
 
     def add(name, formula, value, unit, *rows):
         packet.calculations.append(
-            dict(
-                id="calc-" + name,
-                formula=formula,
-                value=str(value),
-                unit=unit,
-                input_ids=[r.id for r in rows],
-                basis="Scenario assumptions",
-            )
+            {
+                "id": "calc-" + name,
+                "formula": formula,
+                "value": str(value),
+                "unit": unit,
+                "input_ids": [r.id for r in rows],
+                "basis": "Scenario assumptions",
+            }
         )
 
     p = data.get("Selling Price")

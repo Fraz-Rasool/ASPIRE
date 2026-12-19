@@ -3,14 +3,19 @@
 import asyncio
 import logging
 from typing import TypedDict
-from langgraph.graph import StateGraph, START, END
-from . import ceo, finance, marketing, product, retrieve, store, runner
-from .contracts import Result
-from .adapter import packets
 
-TASKS = dict(
-    ceo=ceo.TASK, finance=finance.TASK, marketing=marketing.TASK, product=product.TASK
-)
+from langgraph.graph import END, START, StateGraph
+
+from . import ceo, finance, marketing, product, retrieve, runner, store
+from .adapter import packets
+from .contracts import Result
+
+TASKS = {
+    "ceo": ceo.TASK,
+    "finance": finance.TASK,
+    "marketing": marketing.TASK,
+    "product": product.TASK,
+}
 
 
 class State(TypedDict):
@@ -35,8 +40,10 @@ def build(pool):
                     finance.prepare(p, job["output"])
                 async with asyncio.timeout(220):
                     result = await runner.analyze(pool, job, p, TASKS[role])
-            except Exception as exc:
-                logging.warning("Agent %s %s: %s", job["id"], role, type(exc).__name__)
+            except Exception as exc:  # noqa: BLE001 - Isolate agent and job failures from sibling tasks.
+                logging.getLogger(__name__).warning(
+                    "Agent %s %s: %s", job["id"], role, type(exc).__name__
+                )
                 result = Result(role=role, status="failed", error=type(exc).__name__)
             await store.save(pool, job, result, p)
             return {}
@@ -68,7 +75,7 @@ async def process_job(pool, compiled, job):
         ps = packets(job["output"])
         if job["use_playbooks"] and len(done) < 4 and job["attempts"] <= 3:
             await retrieve.enrich(ps)
-        await compiled.ainvoke(dict(job=job, packets=ps, done=done))
+        await compiled.ainvoke({"job": job, "packets": ps, "done": done})
         await store.finish(pool, job)
     finally:
         beat.cancel()
@@ -84,6 +91,8 @@ async def worker(pool):
                 await process_job(pool, compiled, job)
             else:
                 await asyncio.sleep(0.55)
-        except Exception as exc:
-            logging.error("Agent job interrupted (%s)", type(exc).__name__)
+        except Exception as exc:  # noqa: BLE001 - Isolate agent and job failures from sibling tasks.
+            logging.getLogger(__name__).error(
+                "Agent job interrupted (%s)", type(exc).__name__
+            )
             await asyncio.sleep(2)

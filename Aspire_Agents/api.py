@@ -1,10 +1,13 @@
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Request, Header, HTTPException
+
+from fastapi import APIRouter, Header, HTTPException, Request
 from psycopg.types.json import Jsonb
+
 from Aspire_Common.llm_gateway import routes
 from Aspire_Global_RAG import config
-from .contracts import Start
+
 from .adapter import packets
+from .contracts import Start
 from .store import results
 
 router = APIRouter(prefix="/api/agents")

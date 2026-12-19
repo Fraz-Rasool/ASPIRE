@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import logging
 import os
+import weakref
 from decimal import Decimal
 
 from .usage import reserve, settle
@@ -12,6 +14,18 @@ FREE = [
     ("gemini/gemini-3.5-flash-lite", "GEMINI_API_KEY"),
     ("openrouter/z-ai/glm-5.3:free", "OPENROUTER_API_KEY"),
 ]
+
+# Spread requests sharing a free provider across a single worker event loop.
+_next_request = weakref.WeakKeyDictionary()
+
+
+async def pace(model):
+    loop = asyncio.get_running_loop()
+    schedule = _next_request.setdefault(loop, {})
+    now = loop.time()
+    start = max(now, schedule.get(model, now))
+    schedule[model] = start + (7 if model.startswith("gemini/") else 2)
+    await asyncio.sleep(start - now)
 
 
 def routes(mode, pin=""):
@@ -39,6 +53,8 @@ async def complete(pool, run, operation, messages, mode, pin="", *, agent=False)
     for i, (model, key, bound) in enumerate(routes(mode, pin)):
         if not os.getenv(key):
             continue
+        if agent and not bound:
+            await pace(model)
         call = f"{operation}-{i}"
         if not await reserve(
             pool,
@@ -78,18 +94,26 @@ async def complete(pool, run, operation, messages, mode, pin="", *, agent=False)
                 await settle(pool, run, call, charge, response.usage.total_tokens)
             if content:
                 return content
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Handle provider-specific failures at the routing boundary.
             code = getattr(exc, "status_code", None)
+            if agent:
+                logging.getLogger(__name__).warning(
+                    "Agent call %s on %s: %s (%s)",
+                    call,
+                    model,
+                    type(exc).__name__,
+                    code,
+                )
             if (
                 agent
                 and pin
                 and not bound
-                and code == 429
+                and (code in (429, 500, 502, 503, 504) or isinstance(exc, TimeoutError))
                 and not operation.endswith("-retry")
                 and "day" not in str(exc).lower()
             ):
                 await settle(pool, run, call, 0, status="failed")
-                await asyncio.sleep(35)
+                await asyncio.sleep(35 if code == 429 else 4)
                 return await complete(
                     pool, run, operation + "-retry", messages, mode, pin, agent=True
                 )

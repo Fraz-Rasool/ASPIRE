@@ -1,9 +1,9 @@
 """Read private Markdown editions using the approved section index."""
 
-from pathlib import Path
 import hashlib
 import json
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "_dev" / "agents"
 VERSION = "1.0"

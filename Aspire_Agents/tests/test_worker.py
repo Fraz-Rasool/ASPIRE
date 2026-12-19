@@ -1,7 +1,9 @@
-import asyncio, json
+import asyncio
+import json
+
+from Aspire_Agents import adapter, runner, worker
+
 from .test_tools import fixture
-from Aspire_Agents import worker, runner, adapter
-from Aspire_Global_RAG.scenario import ROLES
 
 
 def test_fanout_repair_and_resume(monkeypatch):
@@ -15,15 +17,15 @@ def test_fanout_repair_and_resume(monkeypatch):
         if "product" in op or op == "job-ceo-0":
             return "malformed"
         return json.dumps(
-            dict(
-                recommendation="Trial",
-                alternative="Pause",
-                claims=[],
-                assumptions=[],
-                constraint_checks={},
-                missing_inputs=[],
-                confidence=0.9,
-            )
+            {
+                "recommendation": "Trial",
+                "alternative": "Pause",
+                "claims": [],
+                "assumptions": [],
+                "constraint_checks": {},
+                "missing_inputs": [],
+                "confidence": 0.9,
+            }
         )
 
     async def save(pool, job, r, p):
@@ -31,16 +33,16 @@ def test_fanout_repair_and_resume(monkeypatch):
 
     monkeypatch.setattr(runner.llm_gateway, "complete", fake)
     monkeypatch.setattr(worker.store, "save", save)
-    job = dict(
-        id="job",
-        rag_run_id="parent",
-        policy=dict(mode="free"),
-        attempts=1,
-        output=fixture(),
-    )
+    job = {
+        "id": "job",
+        "rag_run_id": "parent",
+        "policy": {"mode": "free"},
+        "attempts": 1,
+        "output": fixture(),
+    }
     asyncio.run(
         worker.build(None).ainvoke(
-            dict(job=job, packets=adapter.packets(fixture()), done=["marketing"])
+            {"job": job, "packets": adapter.packets(fixture()), "done": ["marketing"]}
         )
     )
     assert len(calls) == 5 and "marketing" not in results
