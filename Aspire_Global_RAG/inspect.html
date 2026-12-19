@@ -24,12 +24,17 @@ small{color:#665e7a} summary{cursor:pointer;color:#45268e} #info{font-weight:600
 <div class="grid"><section><h2>Scenario JSON</h2><small>Use sample data. The model provider receives your title and business description.</small>
 <textarea id="input" aria-label="Scenario JSON" spellcheck="false"></textarea>
 <nav><button id="run" class="primary">Run scenario</button><button id="example">Load example</button></nav>
-<p><a href="/api/global-rag/catalog">View available fields</a></p></section>
+<p><a href="/api/global-rag/catalog">View available fields</a></p>
+<article><h2>Four-agent review</h2>
+<p>Analysis uses the saved scenario and sends selected evidence, assumptions and constraints to the model provider.</p>
+<p><label><input type="checkbox" id="methods" checked> Consult role playbooks</label></p>
+<button id="analyze" disabled>Run four agents</button>
+<p id="progress" role="status"></p><a id="share" hidden>Open saved analysis</a></article></section>
 <section><nav><select aria-label="View" id="view"><option value="">Evidence</option><option value="ceo">CEO</option><option value="finance">Finance</option><option value="marketing">Marketing</option><option value="product">Product</option><option value="trace">Trace and usage</option><option value="json">Full JSON</option></select><a id="raw" hidden>Open run JSON</a></nav>
 <p id="info" role="status">Load a saved run or start a scenario.</p><div id="report"></div></section></div></main>
 <script>
 const get=id=>document.getElementById(id), api='/api/global-rag/', pretty=x=>JSON.stringify(x,null,2);
-let output;
+let output, analysis, tracking=0;
 function add(type,text,parent=get('report')){
  const node=document.createElement(type); node.textContent=text; parent.append(node);return node
 }
@@ -38,12 +43,64 @@ async function request(path,opts){
  if(!response.ok)throw Error(pretty(json.detail));return json
 }
 async function example(){get('input').value=pretty(await request('example'))}
+function decision(v){
+ const r=analysis?.roles[v];
+ if(!r)return;
+ const box=add('article','');
+ add('h2',v.toUpperCase()+' · '+r.status,box);
+ if(r.error){add('p',r.error,box);return}
+ const d=r.decision;
+ add('small','Confidence '+Math.round(100*d.confidence)+'%',box);
+ add('p',d.recommendation,box);
+ add('strong','Alternative',box);add('p',d.alternative,box);
+ for(const c of d.claims){
+  const el=add('details','',box);add('summary',c.text,el);
+  for(const ref of c.refs){
+   const source=[...r.packet.evidence,...r.packet.observations,...r.packet.benchmarks,...r.packet.calculations].find(h=>h.id===ref);
+   add('pre',pretty(source),el)
+  }
+ }
+ for(const [label,value] of Object.entries({'Missing inputs':d.missing_inputs,'Assumptions':d.assumptions,'Constraints':d.constraint_checks,'Calculations':r.packet.calculations,'Benchmark comparisons':r.packet.benchmarks,'Methods consulted':r.packet.methods,'Methods cited':d.method_ids,'Limitations':r.packet.limitations})){
+  if(!Object.keys(value).length)continue;
+  const el=add('details','',box);add('summary',label,el);add('pre',pretty(value),el)
+ }
+}
+async function analyze(id){
+ const ticket=++tracking;
+ get('analyze').disabled=true;get('progress').textContent='Starting review…';
+ try{
+  const base='/api/agents/runs';
+  if(!id){
+   const response=await fetch(base,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({rag_run_id:output.run_id,use_playbooks:get('methods').checked})});
+   const job=await response.json();if(!response.ok)throw Error(pretty(job.detail));id=job.agent_run_id;
+  }
+  if(ticket!==tracking)return;
+  const link='?analysis='+encodeURIComponent(id)+'#'+output.run_id;
+  get('share').href=link;get('share').hidden=false;history.replaceState(null,'',link);
+  while(ticket===tracking){
+   const response=await fetch(base+'/'+encodeURIComponent(id));
+   const row=await response.json();if(ticket!==tracking)return;
+   if(!response.ok||row.rag_run_id!==output.run_id)throw Error('Check the analysis ID and parent run.');
+   const first=!analysis||row.id!==analysis.id;
+   if(first||Object.keys(row.roles).length!==Object.keys(analysis.roles).length||row.status!==analysis.status){
+    analysis=row;
+    get('progress').textContent=row.status+' · '+Object.keys(row.roles).length+'/4 roles returned · '+(row.use_playbooks?'Playbooks enabled':'Playbooks disabled');
+    if(first&&!get('view').value)get('view').value='ceo';
+    render()
+   }
+   if(!['queued','running'].includes(row.status))break;
+   await new Promise(resolve=>setTimeout(resolve,1800))
+  }
+ }catch(e){get('progress').textContent=e.message}finally{if(ticket===tracking)get('analyze').disabled=false}
+}
+get('analyze').onclick=()=>analyze();
 function render(){
  if(!output)return;
  const v=get('view').value, q=output.quality, packet=output.agent_contexts[v];
  get('report').replaceChildren();
  if(v==='json')return add('pre',pretty(output));
- if(v==='trace')return add('pre',pretty({trace:output.retrieval_trace,usage:output.model_usage}));
+ if(v==='trace')return add('pre',pretty({trace:output.retrieval_trace,usage:output.model_usage,agentUsage:analysis?.usage}));
+ if(packet)decision(v);
  add('aside',q.relevant_chunks+' current passages · '+q.independent_documents+' documents · '+Math.round(100*q.coverage_score)+'% question coverage'+(q.limited_evidence?' · Limited evidence, confidence cap '+q.confidence_cap:''));
  for(const line of output.limitations)add('p',line);
  const needs=(packet||output).decision_needs||[];
@@ -75,6 +132,9 @@ function render(){
  }
 }
 async function inspect(id){
+ tracking++;analysis=null;get('share').hidden=true;get('progress').textContent='';get('analyze').disabled=true;
+ const saved=id&&new URLSearchParams(location.search).get('analysis');
+ if(!id)history.replaceState(null,'',location.pathname);
  get('run').disabled=true;output=null;get('report').replaceChildren();
  try{
   if(!id){const result=await request('runs',{method:'POST',headers:{'Content-Type':'application/json'},body:get('input').value});id=result.run_id}
@@ -84,7 +144,8 @@ async function inspect(id){
    get('info').textContent=row.status+' · '+id;
    if(row.status==='failed')throw Error(row.error);
    if(row.status==='complete'){
-    output=row.output;get('input').value=pretty(output.scenario);render();break;
+     output=row.output;get('input').value=pretty(output.scenario);render();
+     get('analyze').disabled=false;if(saved)analyze(saved);break;
    }
    await new Promise(resolve=>setTimeout(resolve,1500))
   }
