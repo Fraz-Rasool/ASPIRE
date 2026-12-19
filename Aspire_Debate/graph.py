@@ -2,6 +2,8 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from .provider import PinnedModelUnavailable
+
 
 class State(TypedDict):
     number: int
@@ -16,7 +18,9 @@ async def run(debate):
         report = await debate.check(n, state["positions"])
         stop = ""
         carried = any(p["source"] == "carried" for p in state["positions"].values())
-        if not report["conflicts"] and not report["detection_error"] and not carried:
+        if report["detection_error"] == PinnedModelUnavailable.__name__:
+            stop = "model_unavailable"
+        elif not report["conflicts"] and not report["detection_error"] and not carried:
             stop = "consensus"
         elif n >= debate.limit:
             stop = "round_limit"

@@ -203,6 +203,12 @@ def report(directory, rows):
         if not subset:
             continue
 
+        verified = [
+            r
+            for r in subset
+            if not r["check_failures"] and not r["errors"] and not r["final_retained"]
+        ]
+
         def average(key, group=subset):
             return mean(r[key] for r in group)
 
@@ -210,7 +216,8 @@ def report(directory, rows):
             [
                 f"## {name.title()} ({len(subset)} complete)",
                 "",
-                f"- Mean agreement {average('initial_agreement'):.1%} before and {average('final_agreement'):.1%} after.",
+                f"- {len(verified)} had successful checks, no integrity flags and no retained final replies.",
+                f"- Mean agreement across all saved results, including degraded runs, was {average('initial_agreement'):.1%} before and {average('final_agreement'):.1%} after.",
                 f"- {sum(r['roles'] == 4 for r in subset)} with four roles. {sum(r['legacy_roles'] > 0 for r in subset)} used legacy stance mapping.",
                 f"- Stop reasons {dict(Counter(r['stop'] for r in subset))}.",
                 f"- {sum(r['carried'] for r in subset)} carried responses out of {sum(r['replies'] for r in subset)} role turns. {sum(r['check_failures'] for r in subset)} failed checks.",

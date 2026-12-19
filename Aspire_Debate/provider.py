@@ -30,22 +30,31 @@ def policy_for(parent):
     return policy
 
 
+class PinnedModelUnavailable(RuntimeError):
+    """The only permitted route failed after the gateway's own retry policy."""
+
+
 def requester(pool, job):
     policy = job["policy"]
 
     async def ask(n, role, messages, attempt):
         operation = f"m7-{job['id']}-{n}-{role}-{attempt}-lease{job['attempts']}"
-        async with asyncio.timeout(215):
-            raw = await llm_gateway.complete(
-                pool,
-                str(job["rag_run_id"]),
-                operation,
-                messages,
-                policy["mode"],
-                policy["pin"],
-                agent=True,
-                repair=bool(attempt),
-            )
+        try:
+            async with asyncio.timeout(215):
+                raw = await llm_gateway.complete(
+                    pool,
+                    str(job["rag_run_id"]),
+                    operation,
+                    messages,
+                    policy["mode"],
+                    policy["pin"],
+                    agent=True,
+                    repair=bool(attempt),
+                )
+        except RuntimeError as exc:
+            if policy["pin"] and str(exc) == "Required model unavailable":
+                raise PinnedModelUnavailable() from exc
+            raise
         if not raw:
             raise RuntimeError("No available model")
         return (

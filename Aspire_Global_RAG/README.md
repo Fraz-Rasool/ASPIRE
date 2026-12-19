@@ -1,6 +1,6 @@
 # ASPIRE Global RAG
 
-Global RAG prepares one evidence package for the CEO, Finance, Marketing and Product agents. Use the local inspector to check citations before using that package in a decision. The agent simulations and debate are separate modules.
+Global RAG prepares one evidence package for the CEO, Finance, Marketing and Product agents. Use the local inspector to check citations before using that package in a decision. Use the same inspector to start [four-agent analysis](../Aspire_Agents/README.md) and then [debate and weighted consensus](../Aspire_Debate/README.md). Each stage starts explicitly.
 
 ## Run on a configured Windows workstation
 

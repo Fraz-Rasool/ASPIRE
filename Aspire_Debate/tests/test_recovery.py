@@ -69,3 +69,23 @@ def test_gateway_usage(monkeypatch, mode):
         "policy": {"mode": mode, "pin": ""},
     }
     assert asyncio.run(provider.requester(None, job)(1, "ceo", [], 1)) == "{}"
+
+
+def test_exhausted_pin_ends_without_fabricating_debate(monkeypatch):
+    calls = []
+
+    async def offline(*args, **kwargs):
+        calls.append(1)
+        raise RuntimeError("Required model unavailable")
+
+    async def save(*args):
+        pass
+
+    monkeypatch.setattr(provider.llm_gateway, "complete", offline)
+    job = sample()
+    job.update(id="test", rag_run_id="parent", attempts=1)
+    job["policy"].update(pin="one-model", mode="free")
+    state = asyncio.run(graph.run(Debate(job, provider.requester(None, job), save, [])))
+    assert state["stop"] == "model_unavailable" and state["number"] == 0
+    assert state["check"]["detection_error"] == "PinnedModelUnavailable"
+    assert calls == [1] and state["positions"] == job["inputs"]["positions"]
