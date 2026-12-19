@@ -31,7 +31,7 @@ def routes(mode, pin=""):
     return options
 
 
-async def complete(pool, run, operation, messages, mode, pin=""):
+async def complete(pool, run, operation, messages, mode, pin="", *, agent=False):
     import litellm
 
     litellm.suppress_debug_info = True
@@ -57,7 +57,12 @@ async def complete(pool, run, operation, messages, mode, pin=""):
                     api_key=os.environ[key],
                     messages=messages,
                     temperature=0,
-                    max_tokens=700,
+                    max_tokens=1400 if agent else 700,
+                    **(
+                        {"response_format": {"type": "json_object"}}
+                        if agent and model.startswith("groq/")
+                        else {}
+                    ),
                     num_retries=0,
                     timeout=15,
                 ),

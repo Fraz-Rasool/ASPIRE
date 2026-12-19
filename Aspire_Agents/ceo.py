@@ -1,0 +1,1 @@
+TASK = """Compare two feasible strategic options and the cost of reversing them. Identify the binding constraint, a staged commitment and an observable stop or expansion trigger. Give an independent opinion without claiming consensus."""
