@@ -7,7 +7,7 @@ from Aspire_Agents.store import results
 
 from . import store
 from .adapter import adapt
-from .configuration import ACTIVE
+from .provider import policy_for
 from .contracts import Start
 
 router = APIRouter(prefix="/api/debate")
@@ -31,7 +31,12 @@ async def submit_job(c, parent, key):
         raise HTTPException(
             422, "Need at least two valid positions on one saved proposal"
         ) from exc
-    policy = {**ACTIVE, "pin": row["policy"].get("pin", "")}
+    try:
+        policy = policy_for(row["policy"])
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     saved = await (
         await c.execute(
             """INSERT INTO agents.debate_runs
@@ -72,4 +77,11 @@ async def inspect(request: Request, run: UUID):
             raise HTTPException(404, "Unknown debate")
         row["events"] = await store.events(c, run)
         row["round"] = max((e["round"] for e in row["events"]), default=0)
+        row["usage"] = await (
+            await c.execute(
+                """SELECT model,status,call_id,tokens,resource,actual FROM usage.calls
+        WHERE run_id=%s AND call_id LIKE %s ORDER BY created""",
+                (row["rag_run_id"], f"m7-{run}-%"),
+            )
+        ).fetchall()
         return row

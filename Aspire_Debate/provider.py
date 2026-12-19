@@ -1,10 +1,19 @@
 import asyncio
 from Aspire_Common import llm_gateway
+from Aspire_Global_RAG import config
 from .configuration import ACTIVE
 
 
 def policy_for(parent):
     policy = {**ACTIVE, "pin": parent.get("pin") or ""}
+    if parent.get("evaluation") and (
+        not policy["pin"] or parent.get("mode") != policy["mode"]
+    ):
+        raise ValueError("Respect the original evaluation model and mode")
+    if policy["evaluation"] and (
+        not parent.get("evaluation") or config.PIN != policy["pin"]
+    ):
+        raise ValueError("Evaluation needs a matching frozen, pinned parent")
     if policy["pin"] and not llm_gateway.routes(policy["mode"], policy["pin"]):
         raise ValueError("Parent pin incompatible with debate mode")
     if policy["mode"] == "paid" and not llm_gateway.paid_ready(policy["pin"]):

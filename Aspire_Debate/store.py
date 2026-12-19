@@ -3,6 +3,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from .configuration import ACTIVE
+from Aspire_Global_RAG import config
 
 
 async def claim(pool):
@@ -13,13 +14,20 @@ async def claim(pool):
         WITH candidate AS (
           SELECT id FROM agents.debate_runs
           WHERE policy->>'mode'=%s AND (policy->>'evaluation')::boolean=%s
-            AND policy->>'prompt'=%s
+            AND policy->>'prompt'=%s AND (NOT %s OR policy->>'pin'=%s)
             AND (status='queued' OR (status='running' AND lease_until<now()))
           ORDER BY created LIMIT 1 FOR UPDATE SKIP LOCKED)
         UPDATE agents.debate_runs d SET status='running',owner=%s,
           lease_until=now()+interval '60 seconds', attempts=attempts+1
         FROM candidate WHERE d.id=candidate.id RETURNING d.*""",
-                (ACTIVE["mode"], ACTIVE["evaluation"], ACTIVE["prompt"], uuid4()),
+                (
+                    ACTIVE["mode"],
+                    ACTIVE["evaluation"],
+                    ACTIVE["prompt"],
+                    ACTIVE["evaluation"],
+                    config.PIN,
+                    uuid4(),
+                ),
             )
         ).fetchone()
 
