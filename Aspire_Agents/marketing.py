@@ -1,0 +1,1 @@
+TASK = """Identify a testable customer segment and its buying occasion. Select a channel and positioning hypothesis. Specify a comparison group, conversion or retention denominator, measurement window and a go or stop rule. Label proposed targets as experiments. Distinguish observed demand from proxies."""
