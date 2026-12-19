@@ -1,0 +1,93 @@
+"""One immutable decision question and validated source IDs for the whole debate."""
+
+import re
+
+from Aspire_Agents.contracts import Packet, Result
+from Aspire_Global_RAG.scenario import ROLES, Scenario
+
+from .contracts import Position
+
+
+def legacy_stance(text):
+    # Conservative mapping for pre-review runs. Keep the original wording available.
+    for label, terms in [
+        ("reject", "reject|abandon|cancel|avoid entirely"),
+        ("defer", "defer|delay|pause|hold off|postpone|do not proceed"),
+        ("pilot", "pilot|trial|small batch|limited rollout|prototype"),
+        ("investigate", "investigate|validate|research|verify|assess"),
+        ("proceed", "proceed|launch|approve|expand"),
+    ]:
+        if re.search(r"\b(" + terms + r")\b", text[:150], re.I):
+            return label
+    return "investigate"
+
+
+def adapt(output, roles):
+    scenario = Scenario.model_validate(output["scenario"])
+    proposal = f"{scenario.title} — {scenario.description}"
+    if not scenario.title.strip() or len(set(re.findall(r"\w+", proposal))) < 2:
+        raise ValueError("Missing shared business proposal")
+    positions = {}
+    sources = {}
+    invalid = []
+    for role in ROLES:
+        row = roles.get(role)
+        if not row or not row.get("decision"):
+            invalid.append(role)
+            continue
+        try:
+            packet = Packet.model_validate(row["packet"])
+            result = Result.model_validate(
+                {k: v for k, v in row.items() if k != "packet"}
+            )
+            d = result.decision
+            if (
+                not d
+                or result.role != role
+                or packet.role != role
+                or packet.scenario != scenario
+            ):
+                raise ValueError("Incompatible saved decision")
+            valid = {
+                x["id"]: x
+                for x in packet.evidence
+                + packet.observations
+                + packet.benchmarks
+                + packet.calculations
+            }
+            refs = list(dict.fromkeys(ref for claim in d.claims for ref in claim.refs))
+            if set(refs) - valid.keys() or set(d.constraint_checks) != {
+                c.id for c in scenario.constraints
+            }:
+                raise ValueError("Unresolved saved references")
+            review = d.review
+            limited = packet.limited or result.status == "limited"
+            pos = Position(
+                role=role,
+                stance=review.stance if review else legacy_stance(d.recommendation),
+                reason=d.recommendation,
+                objection=review.objection if review else d.alternative,
+                refs=refs,
+                constraints=d.constraint_checks,
+                gaps=d.missing_inputs,
+                cap=min(packet.cap, 0.6 if limited else 1),
+                limited=limited,
+                source="review" if review else "legacy",
+            )
+        except (ValueError, TypeError, KeyError):
+            invalid.append(role)
+            continue
+        positions[role] = pos.model_dump()
+        sources[role] = valid
+    if len(positions) < 2:
+        raise ValueError(
+            "At least two valid M6 positions on the same proposal are required"
+        )
+    return {
+        "proposal": proposal,
+        "scenario": scenario.model_dump(),
+        "positions": positions,
+        "excluded": invalid,
+        "sources": sources,
+        "limitations": output.get("limitations", []),
+    }
