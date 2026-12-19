@@ -1,4 +1,5 @@
 import json
+
 from langchain_core.prompts import ChatPromptTemplate
 
 CHECK = """Compare the supplied positions about ONE common action in the named scope.

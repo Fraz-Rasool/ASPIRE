@@ -1,8 +1,10 @@
 from itertools import combinations
+
 from pydantic import Field
 
 from Aspire_Agents.contracts import Role
 from Aspire_Global_RAG.scenario import Contract
+
 from .constraints import assessment
 from .contracts import Conflict
 

@@ -7,8 +7,8 @@ from Aspire_Agents.store import results
 
 from . import store
 from .adapter import adapt
-from .provider import policy_for
 from .contracts import Start
+from .provider import policy_for
 
 router = APIRouter(prefix="/api/debate")
 

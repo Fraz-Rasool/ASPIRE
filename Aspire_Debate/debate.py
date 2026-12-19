@@ -1,8 +1,11 @@
 import asyncio
-from . import prompts
-from .contradictions import Findings, identify
-from .contracts import Revision
+import re
+
 from Aspire_Agents.runner import money
+
+from . import prompts
+from .contracts import Revision
+from .contradictions import Findings, identify
 
 
 class Debate:
@@ -49,10 +52,12 @@ class Debate:
         issues = {k: v["issue"] for k, v in check["conflicts"].items()}
         if not issues:
             issues = {
-                "verification": "Conflict detection unavailable. Compare your recommendation with peers and flag unresolved issues."
+                "verification": "Verification or a prior reply was unavailable. Compare your recommendation with peers and flag unresolved issues."
             }
         sources = self.data["sources"][role]
-        allowed = {f"S{i}": ref for i, ref in enumerate(old["refs"], 1)}
+        # A rebuttal cannot erase a role's access to its other original citations.
+        original = self.data["positions"][role]
+        allowed = {f"S{i}": ref for i, ref in enumerate(original["refs"], 1)}
         facts = {
             k: str(sources[ref].get("text") or sources[ref])[:420]
             for k, ref in allowed.items()
@@ -60,6 +65,9 @@ class Debate:
         data = {
             **self.snapshot(positions),
             "role": role,
+            "original_recommendation": original["reason"],
+            "metric": original.get("metric"),
+            "trigger": original.get("trigger"),
             "issues": issues,
             "sources": facts,
             "constraints": self.data["scenario"]["constraints"],
@@ -76,6 +84,10 @@ class Debate:
                 if (
                     set(reply.addressed) - issues.keys()
                     or set(reply.refs) - allowed.keys()
+                    or set(
+                        re.findall(r"\bS[0-9]+\b", reply.reason + " " + reply.objection)
+                    )
+                    - set(reply.refs)
                     or (allowed and not reply.refs)
                 ):
                     raise ValueError(
@@ -96,8 +108,8 @@ class Debate:
                     "error": None,
                 }
                 break
-            except ValueError as exc:
-                error = type(exc).__name__
+            except ValueError:
+                error = "InvalidRevision"
                 messages = messages + [
                     {"role": "assistant", "content": raw[:2600]},
                     {

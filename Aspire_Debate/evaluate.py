@@ -97,10 +97,33 @@ def review(c, row):
             for k in ("stance", "agreement")
         ):
             errors.append("scores")
+        if (
+            final["scores"] != result["scores"]
+            or final["effective_weights"] != result["effective_weights"]
+        ):
+            errors.append("weights")
+        for check in checks:
+            count = check["round"]
+            previous = (
+                {e["stage"]: e["payload"] for e in revisions if e["round"] == count}
+                if count
+                else initial
+            )
+            if any(
+                conflict["left"] not in previous
+                or conflict["right"] not in previous
+                or set(conflict["refs"])
+                - set(
+                    previous[conflict["left"]]["refs"]
+                    + previous[conflict["right"]]["refs"]
+                )
+                for conflict in check["payload"]["conflicts"].values()
+            ):
+                errors.append("conflict references")
         if result["confidence_cap"] > min(p["cap"] for p in initial.values()):
             errors.append("confidence")
         if result["stop_reason"] == "consensus" and (
-            result["conflicts"] or result["detection_error"]
+            result["conflicts"] or result["detection_error"] or result["carried"]
         ):
             errors.append("unverified stop")
         for role, p in [(e["stage"], e["payload"]) for e in revisions] + list(
@@ -113,6 +136,9 @@ def review(c, row):
         "group": c["group"],
         "status": row["status"],
         "roles": len(initial),
+        "version": policy["prompt"],
+        "final_retained": len(result["carried"]) if result else "",
+        "failed_calls": sum(u["status"] == "failed" for u in row["usage"]),
         "legacy_roles": sum(p["source"] == "legacy" for p in initial.values()),
         "initial_stance": baseline["stance"],
         "initial_agreement": baseline["agreement"],
@@ -168,6 +194,7 @@ def report(directory, rows):
         "",
         "Each baseline uses the same saved positions, before any rebuttal. Agreement measures dispersion of stance scores. A higher value alone does not establish a better decision.",
         "",
+        "Debate versions · " + str(dict(Counter(r["version"] for r in rows))),
         "Models used for replay · " + ", ".join(sorted({r["model"] for r in rows})),
         "",
     ]
@@ -187,6 +214,7 @@ def report(directory, rows):
                 f"- {sum(r['roles'] == 4 for r in subset)} with four roles. {sum(r['legacy_roles'] > 0 for r in subset)} used legacy stance mapping.",
                 f"- Stop reasons {dict(Counter(r['stop'] for r in subset))}.",
                 f"- {sum(r['carried'] for r in subset)} carried responses out of {sum(r['replies'] for r in subset)} role turns. {sum(r['check_failures'] for r in subset)} failed checks.",
+                f"- {sum(r['failed_calls'] for r in subset)} unsuccessful provider calls out of {sum(r['calls'] for r in subset)} attempts, including retries.",
                 f"- {sum(bool(r['errors']) for r in subset)} runs with integrity errors.",
                 "",
             ]
@@ -201,8 +229,9 @@ def report(directory, rows):
     )
     for r in rows:
         after = f"{r['final_agreement']:.1%}" if r["status"] == "complete" else "…"
+        outcome = r["errors"] or r["stop"] or r["status"]
         lines.append(
-            f"| [{r['case']}]({r['link']}) | {r['roles']} | {r['rounds']} | {r['initial_agreement']:.1%} → {after} | {r['final_conflicts']} | {r['stop'] or r['status']} |"
+            f"| [{r['case']}]({r['link']}) | {r['roles']} | {r['rounds']} | {r['initial_agreement']:.1%} → {after} | {r['final_conflicts']} | {outcome} |"
         )
     (directory / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines[:15]))
@@ -216,7 +245,7 @@ def main():
     parser.add_argument(
         "--directory", type=Path, default=Path("_dev/debate/evaluation")
     )
-    parser.add_argument("--batch", default="m7-replay-v1")
+    parser.add_argument("--batch", default="m7-replay-v2")
     args = parser.parse_args()
     d = args.directory
     with httpx.Client(base_url=BASE, trust_env=False, timeout=60) as client:

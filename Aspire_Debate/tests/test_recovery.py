@@ -1,7 +1,10 @@
 import asyncio
+
 import pytest
+
 from Aspire_Debate import graph, provider
 from Aspire_Debate.debate import Debate
+
 from .test_graph import sample
 
 

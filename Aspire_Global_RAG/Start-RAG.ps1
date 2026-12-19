@@ -41,7 +41,7 @@ try{
     if($Action -eq 'Test'){
         & $rag -m Aspire_Global_RAG.db
         if($LASTEXITCODE){throw 'Check database configuration'}
-        & $rag -c "import asyncio,pytest; asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy());raise SystemExit(pytest.main(['Aspire_Global_RAG','Aspire_Agents/tests','-p','no:cacheprovider','-q']))"
+        & $rag -c "import asyncio,pytest; asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy());raise SystemExit(pytest.main(['Aspire_Global_RAG','Aspire_Agents/tests','Aspire_Debate/tests','-p','no:cacheprovider','-q']))"
         if($LASTEXITCODE){throw 'Tests failed'}
         return
     }

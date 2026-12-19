@@ -1,4 +1,5 @@
 from typing import TypedDict
+
 from langgraph.graph import END, START, StateGraph
 
 
@@ -14,7 +15,8 @@ async def run(debate):
         n = state["number"]
         report = await debate.check(n, state["positions"])
         stop = ""
-        if not report["conflicts"] and not report["detection_error"]:
+        carried = any(p["source"] == "carried" for p in state["positions"].values())
+        if not report["conflicts"] and not report["detection_error"] and not carried:
             stop = "consensus"
         elif n >= debate.limit:
             stop = "round_limit"

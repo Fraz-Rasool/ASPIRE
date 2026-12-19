@@ -8,8 +8,8 @@ from psycopg.types.json import Jsonb
 
 from Aspire_Agents.adapter import packets
 from Aspire_Agents.tests.test_tools import fixture
-from Aspire_Global_RAG import db
 from Aspire_Debate.api import router
+from Aspire_Global_RAG import db
 
 
 @pytest.mark.skipif(not db.DB, reason="Needs PostgreSQL")

@@ -1,6 +1,8 @@
 import asyncio
+
 from Aspire_Common import llm_gateway
 from Aspire_Global_RAG import config
+
 from .configuration import ACTIVE
 
 
@@ -14,9 +16,14 @@ def policy_for(parent):
         not parent.get("evaluation") or config.PIN != policy["pin"]
     ):
         raise ValueError("Evaluation needs a matching frozen, pinned parent")
-    if policy["pin"] and not llm_gateway.routes(policy["mode"], policy["pin"]):
+    try:
+        routes = llm_gateway.routes(policy["mode"], policy["pin"])
+        ready = policy["mode"] != "paid" or llm_gateway.paid_ready(policy["pin"])
+    except (ArithmeticError, KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise RuntimeError("Check PAID_ROUTES and MONTHLY_USD configuration") from exc
+    if policy["pin"] and not routes:
         raise ValueError("Parent pin incompatible with debate mode")
-    if policy["mode"] == "paid" and not llm_gateway.paid_ready(policy["pin"]):
+    if not ready:
         raise RuntimeError(
             "Configure paid model credentials, routes and monthly budget"
         )

@@ -4,12 +4,17 @@ import re
 def assessment(text):
     text = text.lower()
     if re.search(
-        r"\b(unverified|unknown|unclear|cannot|insufficient|pending|requires|missing|if|unconfirmed|not verified)\b",
+        r"\b(not violated|no violations?|not exceeded|no breach|does not exceed|not over budget|no evidence|not enough|not confirmed|no proof)\b",
         text,
     ):
         return "unverified"
     if re.search(
-        r"\b(violat\w*|exceeds?|breach\w*|infeasible|fails?|not met|noncompliant|not compliant|over budget)\b",
+        r"\b(unverified|unknown|unclear|cannot|insufficient|pending|requires|missing|if|unconfirmed|not verified|not yet|unable to verify|subject to|may|might|could|potential|not clear|not assessed)\b",
+        text,
+    ):
+        return "unverified"
+    if re.search(
+        r"\b(violat\w*|exceeds?|breach\w*|infeasible|fails?|not (?:met|satisfied|compliant|within|feasible)|does not meet|outside (?:the )?(?:budget|limit)|unsatisfied|noncompliant|over budget)\b",
         text,
     ):
         return "violated"
@@ -28,6 +33,9 @@ def checks(positions, scenario):
         elif "unverified" in values or row["label"] in {
             "Maximum Investment Budget",
             "Marketing Budget Limit",
+            "Maximum Operating Expenses",
+            "Maximum Acceptable Loss",
+            "Budget",
         }:
             result[key] = "unverified"
         else:

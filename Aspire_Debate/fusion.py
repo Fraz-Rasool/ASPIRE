@@ -26,8 +26,17 @@ def fuse(job, state):
     strength = {
         r: metrics["scores"][r] * metrics["effective_weights"][r] for r in positions
     }
-    leader = max(strength, key=strength.get)
-    skeptic = min(strength, key=strength.get)
+    # Resolve ties consistently across fresh positions and JSONB round trips.
+    leader = max(sorted(strength), key=strength.get)
+    skeptic = min(sorted(strength), key=strength.get)
+    clauses = [action, f"Weighted stance {metrics['stance']:+.2f}."]
+    if strength[leader] > 0:
+        clauses.append(
+            f"{leader.upper()} supports {positions[leader]['stance']} — {positions[leader]['reason']}"
+        )
+    objection = positions[skeptic]["objection"]
+    if objection:
+        clauses.append(f"{skeptic.upper()} raises this concern — {objection}")
     return {
         **metrics,
         "proposal": inputs["proposal"],
@@ -43,7 +52,17 @@ def fuse(job, state):
         "confidence_cap": min(p["cap"] for p in positions.values()),
         "limitations": inputs["limitations"],
         "gaps": sorted({gap for p in positions.values() for gap in p["gaps"]}),
-        "summary": f"{action} Weighted stance {metrics['stance']:+.2f}.",
+        "summary": " ".join(clauses),
+        "review_required": bool(
+            partial
+            or carried
+            or conflicts
+            or limited
+            or any(p["gaps"] for p in positions.values())
+            or state["check"]["detection_error"]
+            or any(p["source"] == "legacy" for p in positions.values())
+            or any(v != "satisfied" for v in statuses.values())
+        ),
         "support": {
             "role": leader,
             "reason": positions[leader]["reason"],

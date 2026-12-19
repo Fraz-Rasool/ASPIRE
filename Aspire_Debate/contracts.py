@@ -17,6 +17,8 @@ class Position(Contract):
     role: Role
     stance: Stance
     reason: str = Field(min_length=1, max_length=1600)
+    metric: str | None = None
+    trigger: str | None = None
     objection: str
     refs: list[str]
     constraints: dict[str, str]

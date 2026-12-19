@@ -10,6 +10,12 @@ from .contracts import Position
 
 def legacy_stance(text):
     # Conservative mapping for pre-review runs. Keep the original wording available.
+    if re.search(
+        r"\b(?:do not|don't|cannot|can't|should not|avoid|never|no)\s+(?:recommend\s+)?(?:proceed|launch|approve|expand|pilot|start|commit)\b",
+        text[:150],
+        re.IGNORECASE,
+    ):
+        return "defer"
     for label, terms in [
         ("reject", "reject|abandon|cancel|avoid entirely"),
         ("defer", "defer|delay|pause|hold off|postpone|do not proceed"),
@@ -17,7 +23,7 @@ def legacy_stance(text):
         ("investigate", "investigate|validate|research|verify|assess"),
         ("proceed", "proceed|launch|approve|expand"),
     ]:
-        if re.search(r"\b(" + terms + r")\b", text[:150], re.I):
+        if re.search(r"\b(" + terms + r")\b", text[:150], re.IGNORECASE):
             return label
     return "investigate"
 
@@ -62,9 +68,16 @@ def adapt(output, roles):
                 raise ValueError("Unresolved saved references")
             review = d.review
             limited = packet.limited or result.status == "limited"
+            stance = review.stance if review else legacy_stance(d.recommendation)
+            if limited and stance == "proceed":
+                if review:
+                    raise ValueError("Limited evidence cannot support a full launch")
+                stance = "investigate"
             pos = Position(
                 role=role,
-                stance=review.stance if review else legacy_stance(d.recommendation),
+                stance=stance,
+                metric=review.metric if review else None,
+                trigger=review.trigger if review else None,
                 reason=d.recommendation,
                 objection=review.objection if review else d.alternative,
                 refs=refs,

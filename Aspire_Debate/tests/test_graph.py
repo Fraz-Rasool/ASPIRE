@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+
 from Aspire_Debate.configuration import WEIGHTS, settings
 from Aspire_Debate.consensus import score
 from Aspire_Debate.debate import Debate

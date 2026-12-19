@@ -53,9 +53,18 @@ function showDebate(){
  add('h2','Debate timeline');
  add('p',debate.proposal);
  if(debate.excluded.length)add('aside','Missing roles · '+debate.excluded.join(', '));
+ const inferred=Object.keys(debate.initial).filter(role=>debate.initial[role].source==='legacy');
+ if(inferred.length)add('aside','Inferred from older recommendations · '+inferred.join(', ')+'. Check the original wording below.');
+ const retained=debate.events.filter(e=>e.stage!=='check'&&e.payload.source==='carried');
+ if(retained.length)add('p','Unsuccessful replies · '+retained.map(e=>e.stage+' in round '+e.round).join(', '));
  if(result){
   add('aside',result.summary);
-  add('strong','Agreement '+(result.agreement*100).toFixed(1)+'% · '+result.rounds+' rounds · '+result.stop_reason.replaceAll('_',' '));
+  if(result.review_required||result.gaps.length||result.carried.length)add('strong','Review required before acting');
+  if(Object.keys(result.conflicts).length)add('p','Remaining disagreements · '+Object.keys(result.conflicts).length);
+  add('small','Agreement measures how closely the stances match. It does not measure decision accuracy.');
+  const unverified=result.stop_reason==='consensus'&&result.carried.length;
+  const outcome=unverified?'unverified legacy stop':result.stop_reason.replaceAll('_',' ');
+  add('strong','Agreement '+(result.agreement*100).toFixed(1)+'% · '+result.rounds+' rounds · '+outcome);
   if(result.limited_evidence)add('p','Limited evidence · Confidence capped at '+result.confidence_cap);
   if(result.detection_error)add('p','Final reasoning check unavailable');
   if(result.carried.length)add('p','Retained earlier positions · '+result.carried.join(', '));
@@ -65,6 +74,18 @@ function showDebate(){
    add('p','Weight '+(result.effective_weights[role]*100).toFixed(1)+'% · Score '+result.scores[role],box);
    add('p',p.reason,box);
    add('small','Objection · '+p.objection,box);
+   const original=analysis?.roles[role], packet=original?.packet;
+   const review=original?.decision?.review;
+   if(review)add('p','Original decision trigger · '+review.trigger,box);
+   if(!p.refs.length)add('small','No cited evidence for this role',box);
+   for(const ref of p.refs){
+    const source=packet&&[...packet.evidence,...packet.observations,...packet.benchmarks,...packet.calculations].find(h=>h.id===ref);
+    const el=add('details','',box);
+    const index=debate.initial[role].refs.indexOf(ref);
+    const alias=debate.policy.prompt==='srs2-debate-v1'||index<0?'Source':'S'+(index+1);
+    add('summary',alias+' · '+ref,el);
+    add('pre',source?pretty(source):'Source unavailable',el);
+   }
   }
   if(result.gaps.length)add('p','Missing inputs · '+result.gaps.join(' · '));
   for(const [id,value] of Object.entries(result.constraints))add('p','Constraint '+id+' · '+value);
@@ -91,6 +112,11 @@ function showDebate(){
 async function openDebate(id){
  const ticket=++debateTracking;
  const parent=analysis.id,base='/api/debate/runs';
+ if(!id){
+  debate=null;
+  get('debateLink').hidden=true;
+  if(get('view').value==='debate')get('report').replaceChildren();
+ }
  get('debate').disabled=true;
  get('debateProgress').textContent='Opening debate…';
  try{

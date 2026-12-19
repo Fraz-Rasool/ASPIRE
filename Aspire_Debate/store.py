@@ -2,8 +2,9 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from .configuration import ACTIVE
 from Aspire_Global_RAG import config
+
+from .configuration import ACTIVE
 
 
 async def claim(pool):
