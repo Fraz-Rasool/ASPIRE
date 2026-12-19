@@ -25,7 +25,7 @@ class Position(Contract):
     gaps: list[str]
     cap: float = Field(ge=0, le=1)
     limited: bool
-    source: Literal["review", "legacy", "revision", "carried"]
+    source: Literal["review", "legacy", "revision", "carried", "unchanged"]
     addressed: list[str] = Field(default_factory=list)
     error: str | None = None
 

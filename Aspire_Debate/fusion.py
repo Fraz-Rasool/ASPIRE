@@ -26,6 +26,8 @@ def fuse(job, state):
         action = "Verify the outstanding constraints before any full commitment."
     elif state["check"]["detection_error"] or partial or carried:
         action = "Review incomplete participation or verification before committing."
+    elif state["stop"] == "evidence_required":
+        action = "Collect the missing evidence before reopening this decision."
     elif conflicts:
         action = "Resolve remaining disagreements before committing."
     elif questionable:

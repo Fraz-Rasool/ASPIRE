@@ -105,6 +105,9 @@ function showDebate(){
   }
   const check=events.find(e=>e.stage==='check')?.payload;
   if(!check)continue;
+  for(const group of Object.values(check.groups||{})){
+   add('p',group.roles.join(' / ')+' · '+group.issue+(group.needs.length?' · Needs '+group.needs.join(', '):''));
+  }
   if(check.detection_error)add('p','Reasoning check unavailable · '+check.detection_error);
   for(const [id,issue] of Object.entries(check.conflicts))expand(id+' · '+issue.issue,issue);
   if(!check.detection_error&&!Object.keys(check.conflicts).length)add('p','No remaining contradictions.')

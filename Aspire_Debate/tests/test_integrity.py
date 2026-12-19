@@ -131,7 +131,7 @@ def test_failed_rebuttal_does_not_create_consensus():
                 "reason": "Check cash before launch",
                 "objection": "Delay",
                 "refs": [],
-                "addressed": ["ceo-finance-stance"],
+                "addressed": [next(iter(json.loads(messages[1]["content"])["issues"]))],
             }
         )
 

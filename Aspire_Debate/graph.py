@@ -22,6 +22,13 @@ async def run(debate):
             stop = "model_unavailable"
         elif not report["conflicts"] and not report["detection_error"] and not carried:
             stop = "consensus"
+        elif (
+            report.get("groups")
+            and not report["detection_error"]
+            and not carried
+            and all(g["needs"] for g in report["groups"].values())
+        ):
+            stop = "evidence_required"
         elif n >= debate.limit:
             stop = "round_limit"
         return {"check": report, "stop": stop}

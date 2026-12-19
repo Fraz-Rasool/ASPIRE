@@ -3,7 +3,7 @@ import re
 
 from Aspire_Agents.runner import money
 
-from . import prompts, verification
+from . import prompts, targeting, verification
 from .contracts import Revision
 from .contradictions import Findings, identify
 
@@ -53,6 +53,9 @@ class Debate:
             "detection_error": error,
             "claim_checks": verification.assess(bundle, verdicts),
         }
+        result["groups"] = targeting.group_issues(
+            positions, result, self.data["scenario"]
+        )
         await self.save(n, "check", result)
         return result
 
@@ -60,7 +63,21 @@ class Debate:
         if (n, role) in self.saved:
             return self.saved[n, role]
         old = positions[role]
-        issues = {k: v["issue"] for k, v in check["conflicts"].items()}
+        if role not in targeting.targets(check, positions):
+            kept = {**old, "source": "unchanged", "addressed": []}
+            await self.save(n, role, kept)
+            return kept
+        issues = {
+            k: v["issue"]
+            for k, v in check["conflicts"].items()
+            if role in (v.get("left", role), v.get("right", role))
+        }
+        if check.get("groups"):
+            issues = {
+                k: v["issue"]
+                for k, v in check["groups"].items()
+                if role in v["roles"] and not v["needs"]
+            }
         if not issues:
             issues = {
                 "verification": "Verification or a prior reply was unavailable. Compare your recommendation with peers and flag unresolved issues."
@@ -80,6 +97,14 @@ class Debate:
             "metric": original.get("metric"),
             "trigger": original.get("trigger"),
             "issues": issues,
+            "claim_checks": {
+                key: value
+                for key, value in check.get("claim_checks", {}).items()
+                if key.startswith(role + "-")
+            },
+            "pending_evidence": [
+                v["needs"] for v in check.get("groups", {}).values() if v["needs"]
+            ],
             "sources": facts,
             "constraints": self.data["scenario"]["constraints"],
             "assumptions": self.data["scenario"]["assumptions"],
