@@ -6,3 +6,4 @@ GRANT CONNECT ON DATABASE aspire TO aspire_rag;
 CREATE SCHEMA rag AUTHORIZATION aspire_rag;
 CREATE SCHEMA usage AUTHORIZATION aspire_rag;
 CREATE SCHEMA checkpoints AUTHORIZATION aspire_rag;
+CREATE SCHEMA agents AUTHORIZATION aspire_rag;
