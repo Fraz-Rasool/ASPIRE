@@ -1,0 +1,42 @@
+{
+  "assumptions": {
+    "expected-demand": "quantity",
+    "market-growth": "rate",
+    "acquisition-cost": "money",
+    "conversion-rate": "percentage",
+    "retention-rate": "percentage",
+    "adoption-rate": "percentage",
+    "seasonal-demand": "text",
+    "selling-price": "money",
+    "unit-cost": "money",
+    "monthly-costs": "money",
+    "sales-volume": "quantity",
+    "expected-revenue": "money",
+    "expected-margin": "rate",
+    "inflation-rate": "rate",
+    "supplier-reliability": "level",
+    "competitive-intensity": "level",
+    "marketing-effectiveness": "level",
+    "production-capacity": "quantity"
+  },
+  "constraints": {
+    "investment-budget": "money",
+    "marketing-budget": "money",
+    "operating-expenses": "money",
+    "minimum-margin": "rate",
+    "maximum-loss": "money",
+    "maximum-risk": "level",
+    "launch-deadline": "date",
+    "project-duration": "duration",
+    "break-even-deadline": "duration",
+    "geographic-restriction": "text",
+    "target-segment": "text",
+    "distribution-limits": "text",
+    "maximum-team-size": "integer",
+    "production-limit": "quantity",
+    "supplier-limits": "text",
+    "storage-capacity": "quantity",
+    "technology-limits": "text",
+    "regulatory-requirements": "text"
+  }
+}
