@@ -1,3 +1,5 @@
+"use client";
+import { useState } from "react";
 import {
   Activity,
   CircleCheck,
@@ -60,7 +62,7 @@ export function Workflow({ run }: { run: AnalysisSnapshot }) {
         <span className="run-tag">{completed} / 7</span>
       </div>
       <ol className="run-timeline">
-        {stages.map(({ id, label }) => {
+        {stages.map(({ id, label, detail }) => {
           const status = run.stages[id].status;
           const Icon = statusIcons[status];
           return (
@@ -77,7 +79,26 @@ export function Workflow({ run }: { run: AnalysisSnapshot }) {
                 <Icon size={17} aria-hidden="true" />
               </span>
               <div>
-                <h3>{label}</h3>
+                <details>
+                  <summary>{label}</summary>
+                  <p>{detail}</p>
+                  {run.stages[id].startedAt && (
+                    <p>
+                      Started{" "}
+                      <time dateTime={run.stages[id].startedAt}>
+                        {run.stages[id].startedAt?.slice(11, 19)}
+                      </time>
+                    </p>
+                  )}
+                  {run.stages[id].finishedAt && (
+                    <p>
+                      Finished{" "}
+                      <time dateTime={run.stages[id].finishedAt}>
+                        {run.stages[id].finishedAt?.slice(11, 19)}
+                      </time>
+                    </p>
+                  )}
+                </details>
                 <p>{stageLabels[status]}</p>
               </div>
             </li>
@@ -89,18 +110,26 @@ export function Workflow({ run }: { run: AnalysisSnapshot }) {
 }
 
 export function AgentNetwork({ run }: { run: AnalysisSnapshot }) {
+  const [mesh, setMesh] = useState(true);
   const participating = (id: keyof AnalysisSnapshot["agents"]) =>
     ["analyzing", "debating", "revising"].includes(run.agents[id].status);
   return (
     <section className="run-panel" aria-labelledby="agents-heading">
       <div className="run-panel-title">
         <div>
-          <h2 id="agents-heading">Your analysis team</h2>
+          <h2 id="agents-heading">Agent Mesh</h2>
           <p>Four specialist perspectives on the same decision</p>
         </div>
-        <Waypoints className="text-primary" size={21} aria-hidden="true" />
+        <div className="mesh-switch" role="group" aria-label="Agent view">
+          <button aria-pressed={mesh} onClick={() => setMesh(true)}>
+            Live Mesh
+          </button>
+          <button aria-pressed={!mesh} onClick={() => setMesh(false)}>
+            Executive
+          </button>
+        </div>
       </div>
-      <div className="run-network">
+      <div className="run-network" data-mesh={mesh}>
         <svg
           className="run-connections"
           viewBox="0 0 400 240"
@@ -112,20 +141,31 @@ export function AgentNetwork({ run }: { run: AnalysisSnapshot }) {
               key={id}
               className={participating(id) ? "run-edge-active" : ""}
               style={{ stroke: `hsl(var(--agent-${id}))` }}
-              d={`M 200 120 L ${i % 2 === 0 ? 105 : 295} ${i < 2 ? 54 : 186}`}
+              d={`M ${i % 2 === 0 ? 88 : 312} ${i < 2 ? 58 : 182} C ${i % 2 === 0 ? 88 : 312} 120 ${i % 2 === 0 ? 135 : 265} 120 200 120`}
             />
           ))}
         </svg>
         <div className="run-hub">
           <Waypoints size={23} aria-hidden="true" />
-          <span>Coordination</span>
+          <span>
+            {run.debate.status === "in-progress"
+              ? "Debate · Round " + run.debate.round
+              : run.debate.consensus
+                ? "Consensus"
+                : "Coordination"}
+          </span>
         </div>
         <ul className="run-agents">
           {roles.map(({ id, name, specialty }) => {
             const Icon = agentIcons[id];
             const agent = run.agents[id];
             return (
-              <li key={id} data-agent={id} data-active={participating(id)}>
+              <li
+                key={id}
+                data-agent={id}
+                data-active={participating(id)}
+                data-state={agent.status}
+              >
                 <div className="run-agent-name">
                   <span className="run-agent-icon">
                     <Icon size={17} aria-hidden="true" />
@@ -136,10 +176,11 @@ export function AgentNetwork({ run }: { run: AnalysisSnapshot }) {
                   </div>
                 </div>
                 <span className="run-agent-status">{agentLabels[agent.status]}</span>
-                {(agent.summary || Boolean(agent.citations?.length)) && (
+                {!mesh && agent.summary && <p className="executive-note">{agent.summary}</p>}
+                {((mesh && agent.summary) || Boolean(agent.citations?.length)) && (
                   <details>
                     <summary>Review notes</summary>
-                    {agent.summary && <p>{agent.summary}</p>}
+                    {mesh && agent.summary && <p>{agent.summary}</p>}
                     {agent.citations?.map((id) => {
                       const source = run.evidence.sources?.find((item) => item.id === id);
                       return (
@@ -259,7 +300,7 @@ export function EvidenceAndDebate({ run }: { run: AnalysisSnapshot }) {
             <summary>Differences in position</summary>
             <ul>
               {debate.disagreements?.map((item) => (
-                <li key={item.topic}>
+                <li key={item.topic} data-difference={item.status}>
                   <strong>{item.topic}</strong> · {item.status === "open" ? "Open" : "Resolved"}
                   {item.perspectives.map((position) => (
                     <p key={position.role}>
