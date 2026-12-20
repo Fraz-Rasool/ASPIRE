@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Core } from "@/presentation/components/shared/core";
 import Link from "next/link";
 import {
   Activity,
@@ -14,9 +14,7 @@ import { ManagedRuns } from "@/presentation/features/live-analysis/managed-runs"
 import type { Scenario } from "@/domain/schemas/scenario";
 import type { WorkspaceRun, WorkspaceSnapshot, WorkspaceView } from "@/domain/contracts/workspace";
 import { Notice } from "@/presentation/components/feedback/notice";
-import SpotlightCard from "@/presentation/components/react-bits/spotlight-card";
 import { Button } from "@/presentation/components/ui/button";
-import evidenceHero from "../../../../public/images/aspire-evidence-hero.webp";
 import { WorkspaceShell, navigation } from "./workspace-shell";
 import { WorkspaceGuide } from "./workspace-guide";
 import { ScenarioSearch } from "./scenario-search";
@@ -124,16 +122,7 @@ function WorkspaceOverview({
 
   return (
     <>
-      <SpotlightCard
-        className="desk-hero"
-        spotlightColor="hsl(var(--primary))"
-        intensity={0.09}
-        borderGlow={0.1}
-        proximity={0}
-        flare={false}
-        smoothing={0}
-        theme="light"
-      >
+      <section className="desk-hero">
         <div className="desk-hero-copy">
           <p className="desk-hero-kicker">
             <Compass aria-hidden="true" size={17} /> Decision workspace
@@ -158,15 +147,38 @@ function WorkspaceOverview({
           </div>
         </div>
         <div className="desk-hero-art" aria-hidden="true">
-          <Image
-            src={evidenceHero}
-            alt=""
-            fill
-            sizes="(max-width: 639px) 1px, (max-width: 1023px) 38vw, 420px"
-            priority
-          />
+          <Core compact />
         </div>
-      </SpotlightCard>
+      </section>
+
+      {snapshot.source === "demo" && (
+        <p className="mt-5 text-sm font-semibold text-muted-foreground">
+          Sample workspace activity
+        </p>
+      )}
+
+      <ul className="desk-metrics" aria-label="Workspace summary">
+        {metrics.map(({ label, value, href, icon: Icon }) => (
+          <li key={label} className="desk-metric">
+            <span className="desk-icon">
+              <Icon aria-hidden="true" size={19} />
+            </span>
+            <div>
+              <span className="desk-metric-label">{label}</span>
+              <span className="desk-metric-value">
+                {snapshot.source !== "unavailable" ? (
+                  value
+                ) : (
+                  <span className="desk-unavailable">Unavailable</span>
+                )}
+              </span>
+            </div>
+            <Link className="desk-icon-link" href={href} aria-label={`View ${label.toLowerCase()}`}>
+              <ArrowUpRight aria-hidden="true" size={17} />
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <WorkspaceGuide canCreate={snapshot.source !== "unavailable"} />
       {snapshot.source !== "unavailable" && (
@@ -174,7 +186,7 @@ function WorkspaceOverview({
           <div className="desk-card-header">
             <div>
               <h2>Your saved scenarios</h2>
-              <p>Drafts and decisions saved by this demo account.</p>
+              <p>Drafts and decisions saved to your account.</p>
             </div>
             <Link
               href="/scenarios"
@@ -207,33 +219,6 @@ function WorkspaceOverview({
           )}
         </section>
       )}
-      {snapshot.source === "demo" && (
-        <p className="text-sm font-semibold text-muted-foreground">Sample workspace activity</p>
-      )}
-
-      <ul className="desk-metrics" aria-label="Workspace summary">
-        {metrics.map(({ label, value, href, icon: Icon }) => (
-          <li key={label} className="desk-metric">
-            <span className="desk-icon">
-              <Icon aria-hidden="true" size={19} />
-            </span>
-            <div>
-              <span className="desk-metric-label">{label}</span>
-              <span className="desk-metric-value">
-                {snapshot.source !== "unavailable" ? (
-                  value
-                ) : (
-                  <span className="desk-unavailable">Unavailable</span>
-                )}
-              </span>
-            </div>
-            <Link className="desk-icon-link" href={href} aria-label={`View ${label.toLowerCase()}`}>
-              <ArrowUpRight aria-hidden="true" size={17} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-
       <div className="desk-columns">
         <ScenarioSearch
           scenarios={snapshot.scenarios}
@@ -324,19 +309,6 @@ export function WorkspaceHome({
           <Notice tone="success">{message}</Notice>
         </div>
       )}
-      {snapshot.source !== "unavailable" &&
-        (view === "overview" || view === "live-runs" || view === "results") && (
-          <ManagedRuns
-            title={snapshot.source === "demo" ? "Your demo runs" : "Your analysis runs"}
-            runs={
-              view === "live-runs"
-                ? managedRuns.filter(isActiveRun)
-                : view === "results"
-                  ? managedRuns.filter((item) => Boolean(item.result))
-                  : managedRuns.slice(0, 5)
-            }
-          />
-        )}
       {view === "overview" ? (
         <WorkspaceOverview
           firstName={firstName}
@@ -384,6 +356,19 @@ export function WorkspaceHome({
           )}
         </>
       )}
+      {snapshot.source !== "unavailable" &&
+        (view === "overview" || view === "live-runs" || view === "results") && (
+          <ManagedRuns
+            title={snapshot.source === "demo" ? "Your demo runs" : "Your analysis runs"}
+            runs={
+              view === "live-runs"
+                ? managedRuns.filter(isActiveRun)
+                : view === "results"
+                  ? managedRuns.filter((item) => Boolean(item.result))
+                  : managedRuns.slice(0, 5)
+            }
+          />
+        )}
     </WorkspaceShell>
   );
 }
