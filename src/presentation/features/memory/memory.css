@@ -1,0 +1,80 @@
+.memory-view {
+  @apply grid min-w-0 gap-4;
+}
+.memory-heading {
+  @apply mt-2 flex items-start gap-3;
+}
+.memory-heading h1 {
+  @apply text-3xl font-semibold tracking-tight sm:text-4xl;
+}
+.memory-heading p {
+  @apply mt-1 text-sm text-muted-foreground;
+}
+.memory-icon {
+  @apply grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground;
+}
+.memory-stats {
+  @apply grid grid-cols-2 gap-2 lg:grid-cols-4;
+}
+.memory-stats > div {
+  @apply rounded-xl border border-border bg-surface p-4;
+}
+.memory-stats dt,
+.memory-metrics dt {
+  @apply text-xs font-medium text-muted-foreground;
+}
+.memory-stats dd {
+  @apply mt-1 text-2xl font-semibold;
+}
+.memory-filters {
+  @apply grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4;
+}
+.memory-filters label {
+  @apply grid min-w-0 gap-1 text-sm font-medium;
+}
+.memory-filters :is(select, input[type="date"]) {
+  @apply min-h-10 w-full min-w-0 rounded-lg border border-input bg-surface px-2 text-sm;
+}
+.memory-search {
+  @apply xl:col-span-2;
+}
+.memory-search span {
+  @apply flex items-center gap-2;
+}
+.memory-search svg {
+  @apply shrink-0;
+}
+.memory-list {
+  @apply grid divide-y divide-border border-t border-border;
+}
+.memory-record {
+  @apply grid min-w-0 gap-3 py-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:items-start;
+}
+.memory-label h3 {
+  @apply break-words text-base font-semibold;
+}
+.memory-label p {
+  @apply mt-1 text-xs text-muted-foreground;
+}
+.memory-metrics {
+  @apply flex flex-wrap gap-x-6 gap-y-2 text-sm;
+}
+.memory-metrics dd {
+  @apply mt-1;
+}
+.memory-status {
+  @apply rounded-full bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground;
+}
+.memory-status[data-status="completed"] {
+  @apply bg-success/10 text-success;
+}
+.memory-status[data-status="failed"] {
+  @apply bg-destructive/10 text-destructive;
+}
+.memory-status[data-status="running"],
+.memory-status[data-status="queued"] {
+  @apply bg-accent text-accent-foreground;
+}
+.memory-actions {
+  @apply flex flex-wrap items-center gap-2;
+}
