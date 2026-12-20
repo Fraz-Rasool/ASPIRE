@@ -17,7 +17,7 @@ import type { Analytics } from "@/domain/contracts/analytics";
 import { DataTable } from "./table";
 
 type Row = { name: string; value: number | null; initial?: number | null };
-const color = "hsl(var(--primary))";
+const color = "hsl(var(--chart-1))";
 const second = "hsl(var(--agent-finance))";
 const axis = "hsl(var(--muted-foreground))";
 const grid = "hsl(var(--border))";
@@ -55,7 +55,7 @@ export function ComparisonChart({
             margin={{ left: 0, right: 18 }}
             aria-label={title}
           >
-            <CartesianGrid stroke={grid} horizontal={false} />
+            <CartesianGrid strokeDasharray="3 4" stroke={grid} horizontal={false} />
             <XAxis
               type="number"
               domain={scale}
@@ -108,7 +108,7 @@ export function TrendChart({ trend }: { trend: NonNullable<Analytics["trend"]> }
       <div className="analytic-chart">
         <ResponsiveContainer width="100%" height={265}>
           <LineChart data={trend.observations} margin={{ right: 17 }} aria-label={trend.metric}>
-            <CartesianGrid stroke={grid} />
+            <CartesianGrid strokeDasharray="3 4" stroke={grid} />
             <XAxis
               dataKey="date"
               padding={{ left: 20, right: 22 }}

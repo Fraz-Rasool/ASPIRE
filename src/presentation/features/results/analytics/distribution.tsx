@@ -69,7 +69,7 @@ export function DistributionExplorer({
               y: bins.map(({ count }) => count),
               customdata: labels,
               hovertemplate: "%{customdata}<br>%{y} samples<extra></extra>",
-              marker: { color: token("--primary"), line: { color: token("--surface"), width: 1 } },
+              marker: { color: token("--chart-1"), line: { color: token("--surface"), width: 1 } },
             },
           ],
           {
@@ -77,7 +77,7 @@ export function DistributionExplorer({
             margin: { t: 15, b: 65, l: 55, r: 15 },
             paper_bgcolor: "transparent",
             plot_bgcolor: "transparent",
-            font: { color: token("--foreground"), family: "Inter, sans-serif" },
+            font: { color: token("--foreground"), family: getComputedStyle(node).fontFamily },
             xaxis: {
               title: { text: `${metric} (${unit})` },
               gridcolor: token("--border"),

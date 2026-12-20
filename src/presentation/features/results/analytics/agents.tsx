@@ -1,3 +1,4 @@
+import { Compass, Landmark, Megaphone, Boxes } from "lucide-react";
 import { roles } from "@/domain/contracts/analysis";
 import type { AnalysisResult } from "@/domain/contracts/result";
 import { Lines, Panel, SourceLinks, percent } from "../result-panels";
@@ -32,11 +33,20 @@ export function AgentDetail({ result }: { result: AnalysisResult }) {
         <Panel title="Specialist perspectives">
           <div className="result-agent-grid">
             {roles.map(({ id, name, specialty }) => {
+              const Icon = {
+                ceo: Compass,
+                finance: Landmark,
+                marketing: Megaphone,
+                product: Boxes,
+              }[id];
               const agent = agents.find(({ role }) => role === id)!;
               const history = detail?.history.find(({ role }) => role === id);
               return (
                 <article key={id} className="result-agent" data-agent={id}>
-                  <h3>{name}</h3>
+                  <h3>
+                    <Icon aria-hidden="true" size={18} />
+                    {name}
+                  </h3>
                   <p className="result-footnote">{specialty}</p>
                   <div>
                     <p className="analytic-label">
