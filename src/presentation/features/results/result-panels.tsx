@@ -1,3 +1,4 @@
+import { OutcomeBar } from "@/presentation/components/shared/outcome-chart";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleHelp } from "lucide-react";
 import type { ReactNode } from "react";
@@ -208,7 +209,10 @@ export function RiskAndOutcomes({ result }: { result: AnalysisResult }) {
                 <span>{percent(item.probability)} modeled probability</span>
               </div>
               <p className="result-outcome-value">
-                {number(item.value)} {simulation.currency ?? simulation.unit}
+                <span>
+                  {number(item.value)} {simulation.currency ?? simulation.unit}
+                </span>
+                <OutcomeBar cases={simulation.cases} item={item} />
               </p>
               {simulation.currency && simulation.unit !== simulation.currency && (
                 <p>{simulation.unit}</p>

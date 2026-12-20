@@ -358,7 +358,7 @@
 }
 
 .result-agent h3 {
-  color: hsl(var(--result-agent));
+  color: hsl(var(--foreground));
 }
 
 .result-agent[data-agent="ceo"] {
@@ -426,4 +426,96 @@
 
 .result-loading-grid div:first-child {
   @apply min-h-32 sm:col-span-3;
+}
+
+.results-view :is(.result-panel, .result-decision, .result-metric, .analytic-figure) {
+  box-shadow: var(--elevation);
+  border-radius: var(--panel-radius);
+}
+.results-view .result-header h1 {
+  font-size: var(--type-page);
+}
+.result-kicker,
+.analytic-label {
+  letter-spacing: 0.05em;
+  font: 550 12px var(--technical);
+  text-transform: uppercase;
+}
+.results-view .result-value {
+  font-weight: 620;
+  letter-spacing: -0.035em;
+}
+.result-decision .result-decision-text {
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+}
+.results-view .result-metric h2 {
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+.results-view .result-agent {
+  border-radius: 12px;
+  border-left: 3px solid hsl(var(--result-agent));
+  background: hsl(var(--result-agent) / 0.035);
+  padding: 16px;
+}
+.result-agent h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.result-agent h3 svg {
+  color: hsl(var(--result-agent));
+}
+.result-panel .result-source-links a {
+  display: inline-flex;
+  text-decoration: none;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary));
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.result-source-links a:hover {
+  text-decoration: underline;
+}
+.results-view .analytic-source {
+  padding: 20px;
+  border-radius: 14px;
+  background: hsl(var(--surface));
+}
+.results-view .analytic-source:target {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+.analytic-source blockquote {
+  padding: 12px;
+  background: hsl(var(--muted) / 0.55);
+  border-radius: 0 8px 8px 0;
+}
+.analytic-filters {
+  padding: 14px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+}
+.analytic-table th {
+  background: hsl(var(--muted));
+  font-weight: 550;
+}
+.analytic-table tbody tr:hover {
+  background: hsl(var(--accent) / 0.55);
+}
+.result-export[open] > div {
+  animation: surface-in 0.2s var(--ease);
+}
+.results-view .analytic-figure {
+  padding: 16px;
+  background: hsl(var(--surface));
+}
+@media (max-width: 500px) {
+  .result-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .result-confidence {
+    grid-column: 1;
+  }
 }
