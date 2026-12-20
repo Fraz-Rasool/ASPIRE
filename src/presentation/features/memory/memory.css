@@ -78,3 +78,28 @@
 .memory-actions {
   @apply flex flex-wrap items-center gap-2;
 }
+
+.memory-view .memory-stats > div {
+  box-shadow: var(--elevation);
+  border-radius: 14px;
+}
+.memory-view .memory-record {
+  padding-block: 20px;
+  transition: background 0.2s;
+}
+.memory-label time,
+.memory-metrics dd {
+  font-variant-numeric: tabular-nums;
+}
+.memory-record:hover {
+  background: hsl(var(--muted) / 0.42);
+}
+.memory-actions {
+  flex-wrap: wrap;
+}
+.memory-view .memory-filters {
+  padding: 14px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+}

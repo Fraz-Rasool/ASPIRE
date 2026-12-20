@@ -49,7 +49,7 @@ export function Appearance() {
   const hydrated = useHydrated();
   const { theme, setTheme } = useTheme();
   return (
-    <fieldset className="grid gap-3 sm:grid-cols-3" disabled={!hydrated}>
+    <fieldset className="appearance-grid grid gap-3 sm:grid-cols-3" disabled={!hydrated}>
       <legend className="sr-only">Color theme</legend>
       {["Light", "Dark", "System"].map((label) => (
         <label
