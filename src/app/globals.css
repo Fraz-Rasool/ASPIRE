@@ -5,81 +5,92 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 252 38% 98%;
-    --foreground: 253 35% 14%;
+
+    --background: 220 43% 97.25%;
+    --foreground: 219 54% 13.5%;
     --surface: 0 0% 100%;
     --card: 0 0% 100%;
-    --border: 252 25% 89%;
-    --input: 250 17% 70%;
-    --primary: 254 73% 44%;
+    --border: 214 32% 91%;
+    --input: 216 16% 54%;
+    --primary: 222 91.8% 52.16%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 252 61% 95%;
-    --secondary-foreground: 253 57% 26%;
-    --muted: 254 26% 94%;
-    --muted-foreground: 250 16% 38%;
-    --accent: 254 72% 94%;
-    --accent-foreground: 254 66% 35%;
-    --destructive: 351 75% 33%;
+    --secondary: 210 40% 98%;
+    --secondary-foreground: 219 47% 24%;
+    --muted: 216 38% 95%;
+    --muted-foreground: 218 19% 40%;
+    --accent: 220 100% 96%;
+    --accent-foreground: 222 83% 42%;
+    --destructive: 0 66% 47%;
     --destructive-foreground: 0 0% 100%;
-    --success: 153 86% 23%;
-    --warning: 34 90% 30%;
-    --ring: 254 78% 48%;
-    --chart-1: 254 69% 48%;
-    --chart-2: 186 91% 30%;
-    --chart-3: 330 66% 42%;
-    --chart-4: 212 77% 43%;
-    --chart-5: 33 83% 37%;
-    --agent-ceo: 270 70% 45%;
-    --agent-finance: 217 82% 41%;
-    --agent-marketing: 329 72% 43%;
-    --agent-product: 167 80% 28%;
-    --shadow-menu: 0 12px 30px hsl(251 65% 16% / 0.12);
-    --shadow-control: 0 6px 15px hsl(254 67% 39% / 0.18);
-    --radius: 0.7rem;
-    --type-auth: clamp(2rem, 3.4vw, 3.25rem);
-    --type-page: clamp(1.9rem, 3.1vw, 2.75rem);
-    --type-greeting: clamp(1.85rem, 3vw, 2.65rem);
+    --success: 162 88% 23%;
+    --warning: 26 90% 37%;
+    --ring: 221 83% 53%;
+    --electric: #2563eb;
+    --bright: #3b82f6;
+    --sky: #60a5fa;
+    --ice: #67e8f9;
+    --violet: #8b7cf6;
+    --agent-ceo: 221 83% 53%;
+    --agent-finance: 189 94% 26%;
+    --agent-marketing: 248 65% 53%;
+    --agent-product: 208 86% 36%;
+    --chart-1: var(--primary);
+    --chart-2: var(--agent-finance);
+    --chart-3: var(--agent-marketing);
+    --chart-4: var(--success);
+    --chart-5: var(--warning);
+    --shadow-menu: 0 12px 34px #101d351a;
+    --shadow-control: inset 0 1px #ffffff25, 0 3px 7px #1557f526;
+    --elevation: 0 2px 5px #101d3505, 0 6px 22px #101d3504;
+    --radius: 0.625rem;
+    --panel-radius: 1rem;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --technical: "Geist Mono Variable", ui-monospace, monospace;
+    --type-auth: clamp(1.8rem, 2.6vw, 2.25rem);
+    --type-page: clamp(1.75rem, 2.3vw, 2.25rem);
+    --type-greeting: clamp(1.55rem, 2vw, 1.75rem);
     --type-section: 1.125rem;
-    --type-card: 0.9375rem;
+    --type-card: 1rem;
     --type-support: 0.875rem;
     --type-caption: 0.75rem;
-    --type-metric: 1.25rem;
+    --type-metric: 1.375rem;
   }
-
-  .dark {
+  .dark,
+  .landing,
+  .agent-panel {
     color-scheme: dark;
-    --background: 254 34% 10%;
-    --foreground: 248 55% 96%;
-    --surface: 253 32% 14%;
-    --card: 253 32% 16%;
-    --border: 253 22% 26%;
-    --input: 252 19% 55%;
-    --primary: 254 91% 77%;
-    --primary-foreground: 254 61% 16%;
-    --secondary: 253 32% 19%;
-    --secondary-foreground: 252 59% 90%;
-    --muted: 253 24% 19%;
-    --muted-foreground: 248 24% 74%;
-    --accent: 254 38% 23%;
-    --accent-foreground: 253 92% 82%;
-    --destructive: 347 91% 78%;
-    --destructive-foreground: 348 73% 15%;
-    --success: 153 66% 70%;
+    --background: 222 48% 5.3%;
+    --foreground: 210 40% 98%;
+    --surface: 219 42% 11%;
+    --card: 219 48% 13%;
+    --border: 218 24% 22%;
+    --input: 215 16% 50%;
+    --primary: 214 100% 74%;
+    --primary-foreground: 218 75% 12%;
+    --secondary: 223 49% 8%;
+    --secondary-foreground: 215 45% 92%;
+    --muted: 220 36% 17%;
+    --muted-foreground: 219 22% 72%;
+    --accent: 220 58% 20%;
+    --accent-foreground: 215 100% 82%;
+    --destructive: 357 98% 77%;
+    --destructive-foreground: 355 74% 15%;
+    --success: 160 72% 65%;
     --warning: 38 91% 71%;
-    --ring: 255 94% 79%;
-    --chart-1: 254 87% 76%;
-    --chart-2: 185 89% 63%;
-    --chart-3: 330 79% 72%;
-    --chart-4: 212 92% 73%;
-    --chart-5: 37 94% 70%;
-    --agent-ceo: 270 86% 77%;
-    --agent-finance: 217 94% 75%;
-    --agent-marketing: 329 85% 77%;
-    --agent-product: 167 70% 66%;
-    --shadow-menu: 0 12px 30px hsl(251 85% 4% / 0.55);
-    --shadow-control: 0 6px 15px hsl(255 70% 4% / 0.25);
+    --ring: 210 100% 75%;
+    --chart-1: 216 100% 68%;
+    --agent-ceo: 218 100% 71%;
+    --agent-finance: 187 94% 69%;
+    --agent-marketing: 247 91% 78%;
+    --agent-product: 213 94% 68%;
+    --chart-2: var(--agent-finance);
+    --chart-3: var(--agent-marketing);
+    --chart-4: var(--success);
+    --chart-5: var(--warning);
+    --shadow-menu: 0 12px 32px #0006;
+    --shadow-control: inset 0 1px #fff2, 0 4px 12px #0002;
+    --elevation: inset 0 1px #ffffff04, 0 4px 20px #0001;
   }
-
   body {
     @apply m-0 min-h-screen bg-background font-sans text-foreground antialiased;
   }
@@ -109,9 +120,7 @@
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   gap: var(--auth-gutter);
   padding: var(--auth-gutter);
-  background:
-    radial-gradient(ellipse at 83% 8%, hsl(var(--accent) / 0.62), transparent 43%),
-    hsl(var(--background));
+  background: hsl(var(--surface));
   min-height: 100svh;
 }
 .auth-side {
@@ -145,14 +154,9 @@
   padding: 1rem clamp(1.25rem, 4vw, 4rem) 1.4rem;
 }
 .auth-frame {
-  width: min(100%, 32rem);
-  padding: clamp(1.75rem, 3.2vw, 3.05rem);
-  background: linear-gradient(152deg, hsl(var(--surface)), hsl(var(--surface) / 0.7));
-  border: 1px solid hsl(var(--border));
-  border-radius: 1.65rem;
-  box-shadow:
-    inset 0 1px 0 hsl(var(--primary) / 0.1),
-    0 15px 42px hsl(255 34% 30% / 0.09);
+  width: min(100%, 26rem);
+  animation: surface-in 0.32s var(--ease);
+  min-width: 0;
 }
 .auth-emblem {
   @apply mb-5 grid size-12 place-items-center rounded-[.85rem] border border-primary/20 bg-accent text-accent-foreground;
@@ -241,86 +245,68 @@
   @apply font-semibold text-foreground;
 }
 
+.ai-core canvas {
+  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 .agent-panel {
   position: sticky;
   top: var(--auth-gutter);
-  isolation: isolate;
   display: grid;
-  grid-template-rows: 1fr auto;
-  grid-area: 1 / 1;
   align-self: start;
+  grid-area: 1/1;
+  grid-template-rows: auto 1fr auto;
   overflow: hidden;
   min-width: 0;
-  min-height: max(35rem, calc(100svh - 2 * var(--auth-gutter)));
-  padding: clamp(1.65rem, 5vw, 5rem);
-  border: 1px solid hsl(var(--border));
-  border-radius: 1.65rem;
-  color: hsl(var(--foreground));
-  background:
-    radial-gradient(ellipse at 55% 46%, hsl(var(--accent) / 0.82), transparent 68%),
-    hsl(var(--surface));
+  height: max(36rem, calc(100svh - 2 * var(--auth-gutter)));
+  border-radius: 22px;
+  color: #f8fafc;
+  background: radial-gradient(ellipse at 50% 42%, #0b2958, transparent 65%), #070b14;
+  --inset: clamp(32px, 4vw, 80px);
+  padding-block: var(--inset);
 }
-.quiet-orbit {
-  position: relative;
-  display: grid;
-  place-items: center;
+.agent-panel .brand {
+  margin-left: var(--inset);
+  width: fit-content;
+}
+.agent-panel .brand-tile {
+  background: none !important;
+  box-shadow: none !important;
+}
+.agent-panel .brand .brand-tile svg {
+  width: 36px;
+  height: 36px;
+}
+.agent-panel .ai-core {
+  height: clamp(230px, 43vh, 480px);
   align-self: center;
-  justify-self: center;
-  width: clamp(13rem, 29vw, 25rem);
-  aspect-ratio: 1;
-  margin: 1rem auto;
-  color: hsl(var(--primary));
-}
-.quiet-orbit span {
-  position: absolute;
-  inset: 8%;
-  border: 1px solid hsl(var(--primary) / 0.2);
-  border-radius: 100%;
-}
-.quiet-orbit span:nth-child(2) {
-  inset: 19%;
-}
-.quiet-orbit span:nth-child(3) {
-  inset: 34%;
-  background: hsl(var(--surface) / 0.92);
-  box-shadow: 0 12px 45px hsl(var(--primary) / 0.1);
-}
-.quiet-orbit svg {
-  z-index: 1;
-  width: 16%;
-  height: auto;
+  width: 142%;
+  margin-left: -21%;
 }
 .panel-copy {
-  max-width: 27rem;
-}
-.panel-copy .panel-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: hsl(var(--primary));
-  font-size: 0.82rem;
-  font-weight: 690;
-  margin: 0 0 1rem;
+  padding: 0 var(--inset);
 }
 .panel-copy h2 {
-  font-size: var(--type-page);
-  font-weight: 630;
-  line-height: 1.16;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
+  font-size: clamp(40px, 4vw, 72px);
+  font-weight: 580;
+  line-height: 1.05;
+  letter-spacing: -0.055em;
 }
-.panel-copy > p:last-child {
-  display: flex;
-  align-items: start;
-  gap: 0.5rem;
-  margin-top: 1.1rem;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.95rem;
-  line-height: 1.55;
+.panel-copy p {
+  color: #b8c5dc;
+  max-width: 44ch;
+  margin-top: 20px;
+  line-height: 1.6;
 }
-.panel-copy > p svg {
-  flex: none;
-  margin-top: 0.15em;
+@media (min-width: 791px) {
+  .auth-header .brand {
+    display: none;
+  }
+  .auth-header {
+    justify-content: flex-end;
+  }
 }
 .workspace-main {
   @apply mx-auto max-w-4xl px-6 py-16 md:py-24;
@@ -356,19 +342,12 @@
     padding: 1rem 0;
   }
   .auth-frame {
-    padding: 1.6rem 1.35rem;
+    padding: 1rem 0.5rem;
   }
   .auth-footer {
     padding: 0.35rem 0.5rem 1.4rem;
   }
   .agent-panel {
-    position: static;
-    grid-area: auto;
-    min-height: 0;
-    padding: 1.45rem;
-    border-radius: 1.25rem;
-  }
-  .quiet-orbit {
     display: none;
   }
 }
@@ -385,4 +364,111 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+body {
+  font-variant-numeric: tabular-nums;
+}
+.aspire-button,
+input,
+select,
+textarea {
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s var(--ease);
+}
+.aspire-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.aspire-button.bg-primary:hover {
+  box-shadow: 0 4px 16px #2563eb38;
+}
+[role="menu"][data-state="open"] {
+  animation: surface-in 0.2s var(--ease);
+}
+dialog[open] {
+  animation: surface-in 0.24s var(--ease);
+}
+:where(input, select, textarea):focus-visible {
+  box-shadow: 0 0 0 4px hsl(var(--ring) / 0.12);
+}
+:focus-visible {
+  outline-style: solid;
+}
+.brand .brand-tile {
+  background: #1557f5;
+  color: white;
+  box-shadow: var(--shadow-control);
+}
+.brand .brand-tile svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.brand {
+  letter-spacing: 0.12em;
+  font-size: 1.025rem;
+}
+
+.outcome-chart {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+  font-size: 0.82rem;
+}
+.outcome-chart li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 6rem 1fr auto;
+  gap: 0.65rem;
+}
+.outcome-bar {
+  height: 0.52rem;
+  border-radius: 3px;
+  background: hsl(var(--muted));
+  position: relative;
+}
+.outcome-bar i {
+  position: absolute;
+  height: 100%;
+  border-radius: 3px;
+  background: hsl(var(--chart-1));
+}
+.outcome-bar[data-case="Pessimistic"] i {
+  background: hsl(var(--warning));
+}
+.outcome-bar[data-case="Optimistic"] i {
+  background: hsl(var(--chart-2));
+}
+.outcome-chart strong {
+  font: 500 0.8rem var(--technical);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .outcome-chart li {
+    grid-template-columns: 1fr auto;
+  }
+  .outcome-chart .outcome-bar {
+    grid-area: 2/1/3/3;
+  }
+}
+
+.outcome-bar b {
+  position: absolute;
+  background: hsl(var(--muted-foreground));
+  width: 1px;
+  inset-block: -3px;
+}
+.result-outcomes .result-outcome-value {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 45%;
+  gap: 12px;
 }
