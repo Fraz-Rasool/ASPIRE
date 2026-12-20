@@ -10,10 +10,10 @@ const surface = {
 } as CSSProperties;
 
 const lights = {
-  strategy: "rgba(147, 96, 249, 0.17)",
-  finance: "rgba(73, 138, 250, 0.17)",
-  marketing: "rgba(230, 87, 170, 0.14)",
-  product: "rgba(23, 174, 141, 0.15)",
+  strategy: "var(--electric)",
+  finance: "var(--ice)",
+  marketing: "var(--violet)",
+  product: "var(--sky)",
 };
 
 export function AdvisorCard({
@@ -29,7 +29,7 @@ export function AdvisorCard({
       data-tone={tone}
       style={surface}
       spotlightColor={lights[tone]}
-      intensity={0.68}
+      intensity={0.14}
       spotlightSize={230}
       proximity={0}
       flare={false}

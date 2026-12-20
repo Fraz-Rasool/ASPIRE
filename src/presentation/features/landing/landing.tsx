@@ -4,38 +4,28 @@ import {
   Compass,
   Boxes,
   Megaphone,
-  SearchCheck,
-  GitCompareArrows,
-  ClipboardList,
+  ArrowRight,
+  ChevronDown,
   ShieldCheck,
   CircleHelp,
-  Check,
-  Layers3,
+  BookOpenCheck,
+  ChartSpline,
+  AudioLines,
 } from "lucide-react";
 import { Brand } from "@/presentation/components/shared/brand";
-import { ThemeSwitcher } from "@/presentation/components/ui/theme-switcher";
-import { SoftReveal } from "@/presentation/components/shared/soft-reveal";
+import { OutcomeChart } from "@/presentation/components/shared/outcome-chart";
+import { Core } from "@/presentation/components/shared/core";
+import { Navigation } from "./navigation";
+import { Pipeline } from "./pipeline";
 import { AdvisorCard } from "./advisor-card";
 import { DecisionPreview } from "./decision-preview";
 
-const steps = [
-  {
-    icon: ClipboardList,
-    title: "Frame the decision",
-    body: "Describe the business choice, alternatives and constraints so the analysis starts with your context.",
-  },
-  {
-    icon: SearchCheck,
-    title: "Compare evidence",
-    body: "ASPIRE brings together relevant sources and four perspectives to surface trade-offs and gaps.",
-  },
-  {
-    icon: GitCompareArrows,
-    title: "Review the recommendation",
-    body: "Inspect the reasoning, confidence and open questions before choosing what to do next.",
-  },
+// Public example mirrors the existing paid-orders demo. No private run is read.
+const orders = [
+  { kind: "Pessimistic", name: "Pessimistic", value: 80 },
+  { kind: "Expected", name: "Expected", value: 140 },
+  { kind: "Optimistic", name: "Optimistic", value: 225 },
 ];
-
 const advisors = [
   {
     icon: Compass,
@@ -99,174 +89,134 @@ export function LandingPage({
 }) {
   const primaryHref = authenticated ? "/dashboard" : "/register";
   const primaryLabel = authenticated ? "Open dashboard" : "Create an account";
+
   return (
     <div className="landing">
-      <header className="landing-header landing-width">
-        <Brand />
-        <nav className="landing-nav" aria-label="Main navigation">
-          <Link href="#how-it-works">How it works</Link>
-          <Link href="#advisors">Advisors</Link>
-          <Link href="#example">Example</Link>
-          <Link href="#faq">FAQ</Link>
-        </nav>
-        <div className="landing-header-actions">
-          <ThemeSwitcher />
-          {!authenticated && (
-            <Link href="/sign-in" className="landing-header-signin">
-              Sign in
-            </Link>
-          )}
-          <Link href={primaryHref} className="landing-button landing-button-brand">
-            {authenticated ? primaryLabel : "Create account"}
-          </Link>
-        </div>
-      </header>
-      <main id="main-content" tabIndex={-1} className="landing-width">
+      <Navigation authenticated={authenticated} />
+      <main id="main-content" tabIndex={-1}>
         {message && (
-          <p
-            role="status"
-            className="mb-3 rounded-lg border border-border bg-surface px-4 py-2 text-sm"
-          >
+          <p role="status" className="text-center py-4">
             {message}
           </p>
         )}
         <section className="landing-hero" aria-labelledby="landing-title">
-          <div className="hero-content">
+          <div className="hero-copy">
             <p className="hero-context">
-              <Layers3 aria-hidden="true" size={17} /> Business decision intelligence
+              <AudioLines size={17} aria-hidden="true" />
+              Business decision intelligence
             </p>
             <h1 id="landing-title">
-              Make the call.
-              <br />
-              <em>
-                <SoftReveal text="See the evidence." />
-              </em>
+              Simulate <span>before you decide.</span>
             </h1>
             <p className="hero-description">
-              Turn a business question into a decision you can explain. ASPIRE brings together
-              evidence, four specialist advisors and a recommendation you can examine.
+              Explore business scenarios, uncover risks and make informed decisions with autonomous
+              AI agents and real-world market evidence.
             </p>
             <div className="hero-actions">
-              <Link href={primaryHref} className="landing-button landing-button-light">
-                {primaryLabel}
+              <Link
+                href={authenticated ? "/scenarios/new" : primaryHref}
+                className="landing-button"
+              >
+                Try a Scenario <ArrowRight size={17} aria-hidden="true" />
               </Link>
-              <Link href="#example" className="landing-button landing-button-outline">
-                Explore an example
-              </Link>
+              <a href="#example" className="landing-button secondary">
+                Explore Platform <ChevronDown size={17} aria-hidden="true" />
+              </a>
             </div>
           </div>
-          <div className="hero-specimen">
-            <span className="hero-specimen-icon">
-              <SearchCheck aria-hidden="true" size={19} />
-            </span>
-            <span>
-              <strong>Evidence before action</strong>
-              <small>Compare assumptions and trade-offs</small>
-            </span>
-          </div>
+          <Core />
         </section>
-
-        <section className="workflow-section" id="how-it-works" aria-labelledby="workflow-title">
-          <div className="landing-section-lead">
-            <h2 id="workflow-title">From a question to a clear next step.</h2>
+        <div className="landing-width story">
+          <section id="example" className="feature-split">
+            <div>
+              <p className="eyebrow">Illustrative scenario</p>
+              <h2>Should a café open a second location?</h2>
+              <p>
+                Explore a sample brief. Start with the recommendation, then check the evidence and
+                see what could change the answer.
+              </p>
+            </div>
+            <DecisionPreview />
+          </section>
+          <section id="how-it-works">
+            <p className="eyebrow">Analysis workflow</p>
+            <h2>How ASPIRE works</h2>
             <p>
-              Start with what you know. See how each conclusion follows from the evidence you have.
+              Explore the intended workflow. This university prototype uses sample results when
+              running in demo mode. Live research and model outputs depend on connected services.
             </p>
-          </div>
-          <ol className="workflow-list">
-            {steps.map(({ icon: Icon, title, body }) => (
-              <li key={title}>
-                <Icon aria-hidden="true" size={24} />
-                <h3>{title}</h3>
-                <p>{body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+            <Pipeline />
+          </section>
+          <section id="advisors">
+            <p className="eyebrow">Meet the agents</p>
+            <h2>Four perspectives on one decision.</h2>
+            <div className="advisor-grid">
+              {advisors.map(({ icon: Icon, role, specialty, description, tone }) => (
+                <AdvisorCard key={role} tone={tone}>
+                  <span className="advisor-card-icon">
+                    <Icon aria-hidden="true" size={23} />
+                  </span>
+                  <h3>{role}</h3>
+                  <p className="advisor-specialty">{specialty}</p>
+                  <p className="advisor-description">{description}</p>
+                </AdvisorCard>
+              ))}
+            </div>
+          </section>
 
-        <section className="advisor-section" id="advisors" aria-labelledby="advisors-title">
-          <div className="landing-section-lead">
-            <h2 id="advisors-title">Four perspectives on the same decision.</h2>
+          <section className="feature-split">
+            <div>
+              <BookOpenCheck aria-hidden="true" />
+              <h2>Trace a claim to its source.</h2>
+              <p>
+                Market Intel connects findings to the approved documents and news supplied with each
+                analysis. Check citations and publication dates, and spot gaps in the evidence.
+              </p>
+            </div>
+            <div className="sample-chart">
+              <ChartSpline aria-hidden="true" />
+              <h3>Compare possible outcomes</h3>
+              <p>Sample simulation · Paid orders in the first 90 days</p>
+              <OutcomeChart cases={orders} unit="orders" />
+            </div>
+          </section>
+          <section className="trust-section">
+            <ShieldCheck aria-hidden="true" />
+            <h2>Review the reasoning before you commit.</h2>
             <p>
-              Different lenses help expose costs, implementation risks and opportunities a single
-              assessment can miss.
+              Inspect risk, confidence and the assumptions behind each outcome. Your saved scenarios
+              and reports are tied to your account. You make the final decision.
             </p>
-          </div>
-          <div className="advisor-grid">
-            {advisors.map(({ icon: Icon, role, specialty, description, tone }) => (
-              <AdvisorCard key={role} tone={tone}>
-                <span className="advisor-card-icon">
-                  <Icon aria-hidden="true" size={23} />
-                </span>
-                <h3>{role}</h3>
-                <p className="advisor-specialty">{specialty}</p>
-                <p className="advisor-description">{description}</p>
-              </AdvisorCard>
-            ))}
-          </div>
-        </section>
-
-        <section className="scenario-section" id="example" aria-labelledby="example-title">
-          <div className="scenario-intro">
-            <p className="scenario-label">Illustrative scenario</p>
-            <h2 id="example-title">Should a café open a second location?</h2>
+          </section>
+          <section className="faq-section" id="faq" aria-labelledby="faq-title">
+            <div className="landing-section-lead">
+              <h2 id="faq-title">Frequently asked questions</h2>
+            </div>
+            <div className="faq-grid">
+              {questions.map(({ question, answer }) => (
+                <details key={question}>
+                  <summary>
+                    <CircleHelp aria-hidden="true" size={19} />
+                    {question}
+                    <span aria-hidden="true" className="faq-toggle" />
+                  </summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+          <section className="landing-closing" aria-labelledby="closing-title">
+            <h2 id="closing-title">Bring your next decision.</h2>
             <p>
-              See how a recommendation changes when you look at the evidence, assumptions and
-              confidence together.
+              {authenticated
+                ? "Return to your workspace to continue."
+                : "Set up your workspace to get started."}
             </p>
-            <ul>
-              <li>
-                <Check size={17} aria-hidden="true" />
-                Trace the recommendation to the inputs.
-              </li>
-              <li>
-                <Check size={17} aria-hidden="true" />
-                See what would change the answer.
-              </li>
-            </ul>
-          </div>
-          <DecisionPreview />
-        </section>
-
-        <section className="trust-section" aria-labelledby="trust-title">
-          <ShieldCheck size={32} aria-hidden="true" />
-          <div>
-            <h2 id="trust-title">Review the reasoning before you commit.</h2>
-            <p>
-              Read the sources, check the assumptions and look for what is still unknown. ASPIRE
-              supports your judgment on options and trade-offs.
-            </p>
-          </div>
-        </section>
-
-        <section className="faq-section" id="faq" aria-labelledby="faq-title">
-          <div className="landing-section-lead">
-            <h2 id="faq-title">Frequently asked questions</h2>
-          </div>
-          <div className="faq-grid">
-            {questions.map(({ question, answer }) => (
-              <details key={question}>
-                <summary>
-                  <CircleHelp aria-hidden="true" size={19} />
-                  {question}
-                  <span aria-hidden="true" className="faq-toggle" />
-                </summary>
-                <p>{answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-        <section className="landing-closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Bring your next decision.</h2>
-          <p>
-            {authenticated
-              ? "Return to your workspace to continue."
-              : "Set up your workspace to get started."}
-          </p>
-          <Link href={primaryHref} className="landing-button landing-button-brand">
-            {primaryLabel}
-          </Link>
-        </section>
+            <Link href={primaryHref} className="landing-button">
+              {primaryLabel}
+            </Link>
+          </section>
+        </div>
       </main>
       <footer className="landing-footer landing-width">
         <Brand />
