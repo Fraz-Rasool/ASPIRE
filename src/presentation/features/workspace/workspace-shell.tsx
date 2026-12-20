@@ -1,6 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CheckCircle2, FileText, History, LayoutGrid, Radio, type LucideIcon } from "lucide-react";
+import {
+  Plus,
+  UserRound,
+  PanelLeft,
+  CheckCircle2,
+  FileText,
+  History,
+  LayoutGrid,
+  Radio,
+  type LucideIcon,
+} from "lucide-react";
 import type { WorkspaceView } from "@/domain/contracts/workspace";
 import { Button } from "@/presentation/components/ui/button";
 import { Brand } from "@/presentation/components/shared/brand";
@@ -61,21 +71,32 @@ export function WorkspaceShell({
   return (
     <div className="desk">
       <div className="desk-sidebar">
-        <Brand />
+        <div className="desk-brand-row">
+          <Brand />
+          <label className="collapse-nav" title="Collapse sidebar">
+            <input type="checkbox" className="sr-only" aria-label="Collapse sidebar" />
+            <PanelLeft size={17} aria-hidden="true" />
+          </label>
+        </div>
         {demo && (
           <Button asChild className="mb-3 sm:ml-3 lg:ml-0 lg:w-full" size="small">
-            <Link href="/scenarios/new">New scenario</Link>
+            <Link href="/scenarios/new" title="New scenario">
+              <Plus size={17} aria-hidden="true" />
+              <span>New scenario</span>
+            </Link>
           </Button>
         )}
+        <p className="desk-group">Workspace</p>
         <nav aria-label="Workspace" className="desk-nav">
           {navigation.map(({ view: target, label, icon: Icon }) => (
             <Link
               key={target}
+              title={label}
               href={target === "scenarios" ? "/scenarios" : workspaceHref(target)}
               prefetch={false}
               aria-current={view === target ? "page" : undefined}
             >
-              <Icon aria-hidden="true" size={18} /> {label}
+              <Icon aria-hidden="true" size={18} /> <span>{label}</span>
             </Link>
           ))}
         </nav>
@@ -94,7 +115,8 @@ export function WorkspaceShell({
               View website
             </Link>
             <details className="relative">
-              <summary className="cursor-pointer rounded-lg px-2 py-2 text-sm font-medium">
+              <summary className="desk-account">
+                <UserRound aria-hidden="true" size={16} />
                 Account
               </summary>
               <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-border bg-card p-3 text-sm shadow-menu">

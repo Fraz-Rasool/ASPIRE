@@ -29,7 +29,7 @@ test("workspace searches scenarios and opens active and completed runs", async (
     await page
       .getByRole("heading", { name: "Welcome, Demo." })
       .evaluate((heading) => getComputedStyle(heading).fontFamily),
-  ).toContain("Inter");
+  ).toContain("Geist Variable");
 
   const scenarios = page.getByRole("region", { name: "Scenarios", exact: true });
   const search = scenarios.getByRole("textbox", { name: "Search scenarios" });
