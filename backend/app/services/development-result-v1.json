@@ -1,0 +1,473 @@
+{
+  "status": "completed",
+  "durationSeconds": 20.2,
+  "recommendation": {
+    "decision": "Start with a focused pilot",
+    "summary": "The supplied demand and specialist summaries support testing a small launch. A pilot limits fixed costs while measuring paid conversion.",
+    "conditions": ["Keep the first launch reversible and within the spending limit."],
+    "nextSteps": [
+      "Define the pilot’s success measure.",
+      "Review paid demand and delivery costs before expanding."
+    ],
+    "sources": ["sample-demand"]
+  },
+  "confidence": {
+    "score": 0.78,
+    "summary": "The assessment combines specialist agreement, evidence quality and recommendation quality.",
+    "components": {
+      "agreement": {
+        "score": 0.86,
+        "weight": 0.35,
+        "contribution": 0.301
+      },
+      "evidence": {
+        "score": 0.78,
+        "weight": 0.3,
+        "contribution": 0.23399999999999999
+      },
+      "recommendation": {
+        "score": 0.7000000000000002,
+        "weight": 0.35,
+        "contribution": 0.24500000000000005
+      }
+    }
+  },
+  "trend": {
+    "label": "Growing",
+    "score": 0.74,
+    "summary": "Sample demand indicators support the stored growing outlook.",
+    "sources": ["sample-demand"]
+  },
+  "risk": {
+    "score": 46,
+    "level": "Medium",
+    "summary": "The largest exposure is committing to fixed costs before measuring demand.",
+    "drivers": ["Fixed overhead before repeat demand is known."],
+    "mitigations": [
+      "Set a hard spend ceiling before running the pilot.",
+      "Review paid demand and costs before committing to expansion."
+    ],
+    "sources": ["sample-costs"],
+    "breakdown": {
+      "Financial": {
+        "score": 62,
+        "level": "Medium",
+        "summary": "The main exposure is ongoing fixed costs.",
+        "drivers": ["Recurring commitments"],
+        "mitigations": [
+          "Set a hard spend ceiling before running the pilot.",
+          "Review paid demand and costs before committing to expansion."
+        ],
+        "sources": ["sample-costs"]
+      },
+      "Market": {
+        "score": 30,
+        "level": "Low",
+        "summary": "The demand estimate depends on paid conversion.",
+        "mitigations": ["Test conversion with a small paid pilot."],
+        "sources": ["sample-demand"]
+      },
+      "Product": {
+        "score": 24,
+        "level": "Low",
+        "summary": "A limited offer requires modest delivery capacity."
+      },
+      "Competitive": {
+        "score": 41,
+        "level": "Medium",
+        "summary": "Existing providers can respond on price."
+      }
+    },
+    "weighting": {
+      "rules": 0.7,
+      "model": 0.3
+    }
+  },
+  "simulation": {
+    "metric": "Paid orders",
+    "unit": "orders",
+    "horizon": "First 90 days",
+    "cases": [
+      {
+        "kind": "Pessimistic",
+        "name": "Pessimistic",
+        "probability": 0.25,
+        "value": 80,
+        "summary": "Paid conversion develops slowly."
+      },
+      {
+        "kind": "Expected",
+        "name": "Expected",
+        "probability": 0.5,
+        "value": 140,
+        "summary": "The trial attracts steady demand."
+      },
+      {
+        "kind": "Optimistic",
+        "name": "Optimistic",
+        "probability": 0.25,
+        "value": 225,
+        "summary": "Repeat demand grows within the trial."
+      }
+    ]
+  },
+  "agents": [
+    {
+      "role": "ceo",
+      "summary": "Use a small pilot to test whether the decision can be scaled.",
+      "concern": "Expansion should remain reversible until the pilot meets its target.",
+      "sources": ["sample-demand"],
+      "initial": "Start with a small test and keep investment reversible."
+    },
+    {
+      "role": "finance",
+      "summary": "Set a spending ceiling and track cash exposure during the pilot.",
+      "concern": "Fixed commitments reduce flexibility if demand falls short.",
+      "sources": ["sample-costs"],
+      "initial": "Delay significant spending until the cash exposure is understood."
+    },
+    {
+      "role": "marketing",
+      "summary": "Test paid demand in the intended segment before increasing reach.",
+      "concern": "Interest alone gives a weak signal about conversion.",
+      "sources": ["sample-demand"],
+      "initial": "Test paid conversion in the intended customer segment."
+    },
+    {
+      "role": "product",
+      "summary": "Keep the initial offer small enough to test delivery capacity.",
+      "concern": "Delivery delays would make pilot results harder to interpret.",
+      "sources": ["sample-demand"],
+      "initial": "Check whether the team can deliver a limited offer reliably."
+    }
+  ],
+  "consensus": {
+    "summary": "The combined position supports a small, reversible test.",
+    "agreement": 0.86,
+    "participants": ["ceo", "finance", "marketing", "product"],
+    "rounds": 1,
+    "weights": {
+      "ceo": 0.35,
+      "finance": 0.3,
+      "marketing": 0.2,
+      "product": 0.15
+    }
+  },
+  "evidence": {
+    "limited": false,
+    "chunks": 5,
+    "uniqueSources": 3,
+    "sources": [
+      {
+        "id": "sample-demand",
+        "title": "Sample local demand notes",
+        "relevance": 0.82,
+        "excerpt": "Synthetic observations place most trial interest in a narrow customer segment.",
+        "publicationDate": "2026-09-01",
+        "collectedDate": "2026-09-10"
+      },
+      {
+        "id": "sample-costs",
+        "title": "Sample operating-cost worksheet",
+        "relevance": 0.75,
+        "excerpt": "Synthetic estimates suggest fixed costs rise quickly once capacity expands.",
+        "collectedDate": "2026-09-10"
+      },
+      {
+        "id": "sample-competition",
+        "title": "Sample competitor comparison",
+        "relevance": 0.71,
+        "excerpt": "This synthetic sample shows a range of offer prices and service levels.",
+        "publicationDate": "2026-09-03",
+        "collectedDate": "2026-09-10"
+      }
+    ]
+  },
+  "reasoning": {
+    "summary": "The supplied demand and specialist summaries support testing a small launch. A pilot limits fixed costs while measuring paid conversion.",
+    "steps": [
+      {
+        "topic": "Scenario",
+        "summary": "The snapshot records the business decision and its limits at the start of the run."
+      },
+      {
+        "topic": "Evidence",
+        "summary": "The supplied sample notes cover demand, costs and competing offers.",
+        "sources": ["sample-demand"]
+      },
+      {
+        "topic": "Agent perspectives",
+        "summary": "The specialists assessed strategy, affordability, demand and delivery capacity."
+      },
+      {
+        "topic": "Consensus",
+        "summary": "The specialist summaries converged on a focused pilot."
+      },
+      {
+        "topic": "Market trend",
+        "summary": "The sample trend was assessed as growing."
+      },
+      {
+        "topic": "Business risk",
+        "summary": "The largest potential exposures were reviewed before selecting the investment commitment."
+      },
+      {
+        "topic": "Simulation",
+        "summary": "Three modeled outcomes estimate paid orders over the pilot period."
+      },
+      {
+        "topic": "Confidence",
+        "summary": "Evidence quality, agreement and recommendation quality informed the stored confidence."
+      },
+      {
+        "topic": "Recommendation",
+        "summary": "The supplied demand and specialist summaries support testing a small launch. A pilot limits fixed costs while measuring paid conversion.",
+        "sources": ["sample-demand"]
+      }
+    ]
+  },
+  "analytics": {
+    "agents": {
+      "history": [
+        {
+          "role": "ceo",
+          "initialStance": 0.55,
+          "finalStance": 0.7,
+          "revisions": [
+            {
+              "round": 1,
+              "stance": 0.7,
+              "summary": "Use a small pilot to test whether the decision can be scaled.",
+              "sources": ["sample-demand"]
+            }
+          ]
+        },
+        {
+          "role": "finance",
+          "initialStance": -0.55,
+          "finalStance": 0.25,
+          "revisions": [
+            {
+              "round": 1,
+              "stance": 0.25,
+              "summary": "Set a spending ceiling and track cash exposure during the pilot.",
+              "sources": ["sample-costs"]
+            }
+          ]
+        },
+        {
+          "role": "marketing",
+          "initialStance": 0.62,
+          "finalStance": 0.64,
+          "revisions": [
+            {
+              "round": 1,
+              "stance": 0.64,
+              "summary": "Test paid demand in the intended segment before increasing reach.",
+              "sources": ["sample-demand"]
+            }
+          ]
+        },
+        {
+          "role": "product",
+          "initialStance": -0.15,
+          "finalStance": 0.4,
+          "revisions": [
+            {
+              "round": 1,
+              "stance": 0.4,
+              "summary": "Keep the initial offer small enough to test delivery capacity.",
+              "sources": ["sample-demand"]
+            }
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "agents": ["ceo", "finance", "marketing", "product"],
+          "sources": ["sample-demand"],
+          "summary": "The agents agreed on a staged pilot with a spending ceiling."
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "spend-ceiling",
+          "topic": "Pilot spending ceiling",
+          "round": 1,
+          "resolved": true,
+          "summary": "Finance favored a lower spending ceiling than Marketing.",
+          "resolution": "The group agreed to fund the pilot in stages.",
+          "sources": ["sample-demand"],
+          "positions": [
+            {
+              "role": "finance",
+              "summary": "Limit initial commitments until cash exposure is confirmed.",
+              "sources": ["sample-costs"]
+            },
+            {
+              "role": "marketing",
+              "summary": "Keep enough funding to measure paid conversion.",
+              "sources": ["sample-demand"]
+            }
+          ]
+        }
+      ],
+      "fusedStance": 0.52
+    },
+    "evidence": [
+      {
+        "id": "chunk-1a",
+        "sourceId": "sample-demand",
+        "excerpt": "Synthetic observations place most trial interest in a narrow customer segment.",
+        "relevance": 0.82,
+        "kind": "Sample worksheet",
+        "agents": ["ceo", "marketing"],
+        "claims": ["A staged pilot can help test the assumptions in this scenario."]
+      },
+      {
+        "id": "chunk-1b",
+        "sourceId": "sample-demand",
+        "excerpt": "The sample notes place a second cluster of interest near the primary service area.",
+        "relevance": 0.7,
+        "kind": "Sample worksheet",
+        "agents": ["product"]
+      },
+      {
+        "id": "chunk-2a",
+        "sourceId": "sample-costs",
+        "excerpt": "Synthetic estimates suggest fixed costs rise quickly once capacity expands.",
+        "relevance": 0.75,
+        "kind": "Sample worksheet",
+        "agents": ["finance"],
+        "claims": ["A staged pilot can help test the assumptions in this scenario."]
+      },
+      {
+        "id": "chunk-2b",
+        "sourceId": "sample-costs",
+        "excerpt": "The sample worksheet groups recurring costs by commitment date.",
+        "relevance": 0.63,
+        "kind": "Sample worksheet",
+        "agents": ["finance"]
+      },
+      {
+        "id": "chunk-3a",
+        "sourceId": "sample-competition",
+        "excerpt": "This synthetic sample shows a range of offer prices and service levels.",
+        "relevance": 0.71,
+        "kind": "Sample worksheet",
+        "agents": ["ceo", "marketing"],
+        "claims": ["A staged pilot can help test the assumptions in this scenario."]
+      }
+    ],
+    "trend": {
+      "metric": "Sample demand index",
+      "unit": "index points",
+      "observations": [
+        {
+          "date": "2026-04-01",
+          "observed": 62,
+          "sources": ["sample-demand"]
+        },
+        {
+          "date": "2026-05-01",
+          "observed": 69,
+          "sources": ["sample-demand"]
+        },
+        {
+          "date": "2026-06-01",
+          "observed": 73,
+          "sources": ["sample-demand"]
+        },
+        {
+          "date": "2026-07-01",
+          "observed": null,
+          "sources": ["sample-demand"]
+        },
+        {
+          "date": "2026-08-01",
+          "observed": 87,
+          "sources": ["sample-demand"]
+        },
+        {
+          "date": "2026-09-01",
+          "observed": 94,
+          "sources": ["sample-demand"]
+        }
+      ],
+      "indicators": [
+        {
+          "name": "Latest recorded demand indicator",
+          "value": 94,
+          "unit": "index points"
+        }
+      ],
+      "limitation": "July has no observation. The stored trend classification also considers the evidence summary."
+    },
+    "risk": {
+      "method": "The supplied rule and model weights describe how the risk assessment combines its two inputs."
+    },
+    "simulation": {
+      "distribution": {
+        "kind": "bins",
+        "bins": [
+          {
+            "lower": 20,
+            "upper": 50,
+            "count": 12
+          },
+          {
+            "lower": 50,
+            "upper": 80,
+            "count": 25
+          },
+          {
+            "lower": 80,
+            "upper": 110,
+            "count": 51
+          },
+          {
+            "lower": 110,
+            "upper": 140,
+            "count": 79
+          },
+          {
+            "lower": 140,
+            "upper": 170,
+            "count": 63
+          },
+          {
+            "lower": 170,
+            "upper": 200,
+            "count": 40
+          },
+          {
+            "lower": 200,
+            "upper": 230,
+            "count": 25
+          },
+          {
+            "lower": 230,
+            "upper": 260,
+            "count": 14
+          },
+          {
+            "lower": 260,
+            "upper": 290,
+            "count": 9
+          },
+          {
+            "lower": 290,
+            "upper": 320,
+            "count": 4
+          }
+        ]
+      },
+      "method": "The synthetic histogram contains a recorded set of illustrative bin frequencies. Outcome summaries are supplied independently."
+    },
+    "confidence": {
+      "uncapped": 0.78,
+      "method": "The fixture supplies the applied weights and weighted contributions for all three signals."
+    }
+  }
+}
