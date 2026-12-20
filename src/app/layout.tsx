@@ -2,8 +2,8 @@ import Script from "next/script";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
-import "@fontsource/instrument-serif/400.css";
-import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import { Theme } from "@/application/providers/theme";
 import "./globals.css";
 

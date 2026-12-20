@@ -25,8 +25,8 @@ export default {
       },
       borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)" },
       fontFamily: {
-        sans: ["Inter Variable", "Arial", "sans-serif"],
-        display: ["Instrument Serif", "Georgia", "serif"],
+        sans: ["Geist Variable", "Inter Variable", "system-ui", "sans-serif"],
+        mono: ["Geist Mono Variable", "ui-monospace", "monospace"],
       },
     },
   },
