@@ -78,7 +78,7 @@ export function ScenarioList({
         </div>
       </div>
       {matches.length ? (
-        <ul className="desk-list">
+        <ul className="desk-list scenario-records">
           {matches.map((scenario) => {
             const latest = runs.find((run) => run.scenarioId === scenario.id);
             return (
@@ -90,7 +90,9 @@ export function ScenarioList({
                   >
                     {scenario.title || "Untitled draft"}
                   </Link>
-                  <span className="desk-status ml-2">{scenario.status}</span>
+                  <span data-status={scenario.status} className="desk-status ml-2">
+                    {scenario.status}
+                  </span>
                   <p className="my-1 line-clamp-2 break-words">
                     {scenario.description || "No description yet."}
                   </p>

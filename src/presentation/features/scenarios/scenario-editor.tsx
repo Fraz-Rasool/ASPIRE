@@ -232,7 +232,7 @@ export function ScenarioEditor({ scenario }: { scenario?: Scenario }) {
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
       <form
         noValidate
-        className="desk-card grid gap-5"
+        className="desk-card scenario-editor grid gap-5"
         onSubmit={(event) => {
           const trigger = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
           clearErrors();
@@ -244,7 +244,7 @@ export function ScenarioEditor({ scenario }: { scenario?: Scenario }) {
       >
         {error && <Notice tone="error">{error}</Notice>}
         <fieldset disabled={!hydrated || isSubmitting} className="grid gap-5 disabled:opacity-80">
-          <legend className="sr-only">Scenario details</legend>
+          <legend className="scenario-step">Scenario details</legend>
           <div className="field">
             <label htmlFor="scenario-title" className="field-heading">
               Scenario title
@@ -252,7 +252,7 @@ export function ScenarioEditor({ scenario }: { scenario?: Scenario }) {
             <Input
               id="scenario-title"
               maxLength={140}
-              placeholder="For example, Test a second café location"
+              placeholder="Test a second café location"
               aria-invalid={Boolean(errors.title)}
               aria-describedby={errors.title ? "title-error" : undefined}
               {...register("title")}
@@ -307,7 +307,11 @@ export function ScenarioEditor({ scenario }: { scenario?: Scenario }) {
               },
             ] as const
           ).map(({ name, label, singular, hint, fields }) => (
-            <section key={name} className="grid gap-2 border-t border-border pt-4">
+            <section
+              data-context={name}
+              key={name}
+              className="grid gap-2 border-t border-border pt-4"
+            >
               <h2>
                 {label}{" "}
                 <span className="text-xs font-normal text-muted-foreground">(optional)</span>
