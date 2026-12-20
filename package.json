@@ -1,0 +1,64 @@
+{
+  "name": "aspire-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev-postgres.mjs",
+    "dev:frontend": "next dev --hostname 127.0.0.1",
+    "dev:mock": "node scripts/dev-mock.mjs",
+    "dev:postgres": "node scripts/dev-postgres.mjs",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource/instrument-serif": "5.2.7",
+    "@fontsource/inter": "5.3.1",
+    "@hookform/resolvers": "5.2.2",
+    "@radix-ui/react-dropdown-menu": "2.1.16",
+    "@radix-ui/react-slot": "1.2.4",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "^0.468.0",
+    "motion": "12.23.12",
+    "next": "^16.5.3",
+    "pdfkit": "0.21.0",
+    "plotly.js-cartesian-dist-min": "4.3.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-hook-form": "7.71.2",
+    "react-is": "18.3.1",
+    "recharts": "3.11.3",
+    "server-only": "0.0.1",
+    "tailwind-merge": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.0.0",
+    "@types/pdfkit": "0.17.7",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "autoprefixer": "10.4.24",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "postcss": "8.5.34",
+    "prettier": "^3.8.3",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "postcss": "$postcss"
+  }
+}
