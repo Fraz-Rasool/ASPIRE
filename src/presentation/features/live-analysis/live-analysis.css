@@ -1,0 +1,268 @@
+.live-run {
+  @apply grid gap-4 pb-4;
+}
+.run-header {
+  @apply grid gap-3;
+}
+.run-breadcrumb {
+  @apply flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground;
+}
+.run-breadcrumb a {
+  @apply break-all hover:text-primary hover:underline;
+}
+.run-heading {
+  @apply flex flex-wrap items-end justify-between gap-3;
+}
+.run-heading h1 {
+  font-size: var(--type-page);
+  @apply font-semibold leading-tight tracking-tight;
+}
+.run-heading p {
+  @apply mt-1 break-words text-sm text-muted-foreground;
+}
+.run-header-states {
+  @apply flex flex-wrap items-center gap-2;
+}
+.run-tag {
+  @apply inline-flex shrink-0 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted-foreground;
+}
+.run-tag[data-status="running"] {
+  @apply border-primary/20 bg-accent text-accent-foreground;
+}
+.run-tag[data-status="completed"] {
+  @apply border-success/30 text-success;
+}
+.run-tag[data-status="failed"] {
+  @apply border-destructive/30 text-destructive;
+}
+.run-connection,
+.run-elapsed {
+  @apply inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground;
+}
+.run-progress {
+  @apply rounded-2xl border border-primary/20 bg-secondary px-4 py-4 sm:px-5;
+}
+.run-progress-main {
+  @apply flex flex-wrap items-end justify-between gap-2;
+}
+.run-eyebrow {
+  @apply mb-0.5 text-xs font-semibold text-primary;
+}
+.run-stage-detail {
+  @apply mt-1 text-xs text-muted-foreground;
+}
+.run-progress h2 {
+  @apply text-xl font-semibold tracking-tight;
+}
+.run-meter {
+  @apply my-3 grid grid-cols-7 gap-1;
+}
+.run-meter span {
+  @apply h-1.5 rounded-full bg-border;
+}
+.run-meter [data-stage="completed"] {
+  @apply bg-success;
+}
+.run-meter [data-stage="running"],
+.run-meter [data-stage="retrying"] {
+  @apply bg-primary;
+}
+.run-meter [data-stage="failed"] {
+  @apply bg-destructive;
+}
+.run-progress-caption {
+  @apply flex flex-wrap items-center gap-2 text-xs text-muted-foreground;
+}
+.run-progress-caption span {
+  @apply ml-auto;
+}
+.run-grid {
+  @apply grid items-start gap-4;
+  grid-template-areas: "team" "workflow" "feed";
+}
+.run-main,
+.run-support {
+  @apply grid min-w-0 gap-4;
+}
+.run-panel {
+  @apply min-w-0 rounded-2xl border border-border bg-card p-4;
+}
+.run-panel-title {
+  @apply mb-3 flex items-start justify-between gap-2;
+}
+.run-panel h2 {
+  @apply text-base font-semibold tracking-tight;
+}
+.run-panel h3 {
+  @apply text-sm font-semibold leading-snug;
+}
+.run-panel p {
+  @apply text-xs leading-relaxed text-muted-foreground;
+}
+.run-panel details {
+  @apply mt-2 text-xs text-muted-foreground;
+}
+.run-panel summary {
+  @apply cursor-pointer font-medium text-primary;
+}
+.run-panel details li {
+  @apply my-1 break-words;
+}
+.run-workflow {
+  grid-area: workflow;
+}
+.run-main {
+  grid-area: team;
+}
+.run-feed {
+  grid-area: feed;
+}
+.run-timeline {
+  @apply grid gap-1;
+}
+.run-timeline li {
+  @apply grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-2 rounded-xl py-1;
+}
+.run-step-icon {
+  @apply grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground;
+}
+.run-timeline [data-stage="completed"] .run-step-icon {
+  @apply bg-success/10 text-success;
+}
+.run-timeline [aria-current="step"] {
+  @apply bg-accent/55 px-2;
+}
+.run-timeline [aria-current="step"] .run-step-icon {
+  @apply bg-accent text-primary;
+}
+.run-timeline [data-stage="failed"] .run-step-icon {
+  @apply bg-destructive/10 text-destructive;
+}
+.run-network {
+  @apply relative isolate rounded-xl border border-border bg-background p-3;
+}
+.run-agents {
+  @apply grid gap-2;
+}
+.run-agents li {
+  --agent-tone: var(--agent-ceo);
+  @apply min-w-0 rounded-xl border border-border bg-card p-2.5;
+}
+.run-agents [data-agent="finance"] {
+  --agent-tone: var(--agent-finance);
+}
+.run-agents [data-agent="marketing"] {
+  --agent-tone: var(--agent-marketing);
+}
+.run-agents [data-agent="product"] {
+  --agent-tone: var(--agent-product);
+}
+.run-agents [data-active="true"] {
+  border-color: hsl(var(--agent-tone) / 0.5);
+}
+.run-agent-name {
+  @apply flex min-w-0 items-center gap-2;
+}
+.run-agent-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg;
+  color: hsl(var(--agent-tone));
+  background: hsl(var(--agent-tone) / 0.1);
+}
+.run-agent-status {
+  @apply mt-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground;
+}
+.run-hub {
+  @apply mx-auto mb-2 flex w-fit items-center gap-1.5 rounded-xl border border-primary/25 bg-accent p-2 text-xs font-semibold text-accent-foreground;
+}
+.run-connections {
+  @apply pointer-events-none absolute inset-0 -z-10 hidden size-full;
+}
+.run-connections path {
+  stroke-width: 1.3;
+  stroke-dasharray: 3 5;
+  fill: none;
+  opacity: 0.25;
+  vector-effect: non-scaling-stroke;
+}
+.run-connections path.run-edge-active {
+  opacity: 0.88;
+  animation: run-flow 2s linear infinite;
+}
+.run-evidence-counts {
+  @apply mb-2 grid grid-cols-2 gap-2;
+}
+.run-evidence-counts dt {
+  @apply text-xs text-muted-foreground;
+}
+.run-evidence-counts dd {
+  @apply mt-0.5 text-base font-semibold;
+}
+.run-panel .run-limited {
+  @apply rounded-lg bg-warning/10 p-2 text-warning;
+}
+.run-activity {
+  @apply max-h-72 divide-y divide-border overflow-y-auto;
+}
+.run-activity li {
+  @apply py-2;
+}
+.run-activity time {
+  @apply text-xs tabular-nums text-muted-foreground;
+}
+.run-scenario-link {
+  @apply mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline;
+}
+.run-cancel {
+  @apply w-[min(calc(100%-2rem),28rem)] rounded-2xl border border-border bg-card p-5 text-foreground backdrop:bg-black/55;
+  box-shadow: var(--shadow-menu);
+}
+.run-cancel h2 {
+  @apply mb-2 text-lg font-semibold;
+}
+.run-cancel p {
+  @apply mb-4 text-sm text-muted-foreground;
+}
+.run-cancel-actions {
+  @apply mt-4 flex flex-wrap justify-end gap-2;
+}
+@media (min-width: 540px) {
+  .run-support,
+  .run-agents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .run-agents {
+    row-gap: 3.6rem;
+  }
+  .run-hub {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+  }
+  .run-connections {
+    display: block;
+  }
+}
+@media (min-width: 840px) {
+  .run-grid {
+    grid-template-columns: minmax(13rem, 0.72fr) minmax(0, 1.8fr);
+    grid-template-areas: "workflow team" ". feed";
+  }
+}
+@media (min-width: 1300px) {
+  .run-grid {
+    grid-template-columns: minmax(11.6rem, 0.93fr) minmax(0, 2.4fr) minmax(11rem, 0.95fr);
+    grid-template-areas: "workflow team feed";
+  }
+}
+@keyframes run-flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-connections path.run-edge-active {
+    animation: none;
+  }
+}
