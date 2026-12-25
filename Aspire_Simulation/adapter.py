@@ -1,15 +1,18 @@
 """Load one immutable chain. Never pick a newer run by title or scenario."""
 
+from Aspire_Global_RAG.numerical import signals
 from Aspire_Global_RAG.scenario import Scenario
 
-from .contracts import Context, Prepared, Value
+from .contracts import Context, Prepared
+from .resolver import enrich, resolve_inputs
 
 SQL = """
 SELECT d.agent_run_id,d.rag_run_id,d.status,d.output AS debate,
  d.inputs->'scenario' AS snapshot,d.inputs->'recovered'->'finance'->'packet' AS recovered,
  a.status AS agent_status,a.rag_run_id AS agent_rag,r.status AS rag_status,
  r.output->'scenario' AS scenario,r.output->'numeric_observations' AS observations,
- f.packet AS finance
+ f.packet AS finance,r.output->'evidence' AS evidence,r.output->>'cutoff' AS cutoff,
+ r.output->>'geography' AS geography,r.output->>'domain' AS domain
 FROM agents.debate_runs d
 LEFT JOIN agents.runs a ON a.id=d.agent_run_id
 LEFT JOIN rag.runs r ON r.id=d.rag_run_id
@@ -77,7 +80,15 @@ def resolve(row):
         or Scenario.model_validate(packet.get("scenario")) != scenario
     ):
         raise InvalidParent("Incompatible Finance packet")
-    return Context(
+    geo = row.get("geography") or scenario.geography
+    cutoff = row.get("cutoff") or ""
+    candidates = signals(
+        row.get("evidence") or [], row["observations"] or [], cutoff, geo
+    )
+    context = Context(
+        candidates=candidates,
+        cutoff=cutoff,
+        geography=geo,
         agent_run_id=row["agent_run_id"],
         rag_run_id=row["rag_run_id"],
         scenario=scenario.model_dump(),
@@ -87,6 +98,7 @@ def resolve(row):
         observations=row["observations"] or [],
         warnings=warnings,
     )
+    return enrich(context, scenario, packet, row.get("domain") or scenario.domain)
 
 
 async def load_context(conn, debate_id):
@@ -109,38 +121,8 @@ SPECS = {
 }
 
 
-def saved_value(rows, label, unit, currency, sales_unit):
-    matches = [r for r in rows if r["label"] == label]
-    if len(matches) != 1:
-        return None
-    row = matches[0]
-    if (
-        row.get("period") not in ("month", "monthly", "per month")
-        or row.get("currency") != currency
-    ):
-        return None
-    allowed = {unit}
-    if unit == "money" and currency:
-        allowed.add(currency)
-    if sales_unit and unit in {"money/unit", "units"}:
-        allowed = {sales_unit}
-    if row.get("unit") not in allowed:
-        return None
-    try:
-        return Value(
-            mode=row["value"],
-            unit=unit,
-            currency=currency,
-            period="month",
-            source="M4:" + row["id"],
-        )
-    except ValueError:
-        return None
-
-
 def prepare(request, context):
     missing = []
-    drivers = {}
     spec = SPECS.get(request.model, {})
     unsupported = bool(request.model and not spec)
     if unsupported:
@@ -155,7 +137,7 @@ def prepare(request, context):
         missing.append("Describe one concrete action")
     if not request.currency:
         missing.append("Specify currency")
-    target = request.target
+    drivers, target, origins, notes = resolve_inputs(request, context, spec, missing)
     if (
         not target
         or target.unit != "money"
@@ -170,15 +152,10 @@ def prepare(request, context):
         missing.append("Remove unrelated override: " + key)
     for key, (label, unit) in spec.items():
         currency = request.currency if unit.startswith("money") else None
-        value = request.overrides.get(key) or saved_value(
-            context.scenario["assumptions"], label, unit, currency, request.sales_unit
-        )
-        if not value or value.unit != unit or value.currency != currency:
+        if key not in drivers:
             missing.append(
-                f"Provide {key} in {currency or ''} {unit} for the same month"
+                f"Provide {label} ({key}) in {currency or ''} {unit} for the same month"
             )
-        else:
-            drivers[key] = value
     if any(r.currency != request.currency for r in request.risks):
         missing.append("Risk currency must match the KPI")
     illustrative = (
@@ -190,6 +167,9 @@ def prepare(request, context):
         request=request,
         context=context,
         drivers=drivers,
+        resolved_target=target,
+        sources=origins,
+        conditional=notes,
         missing=missing,
         illustrative=illustrative,
         status="unsupported" if unsupported else "needs_inputs" if missing else "ready",

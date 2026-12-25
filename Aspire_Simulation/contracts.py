@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from Aspire_Common.quantities import Quantity
+
 Text = Annotated[str, Field(min_length=1, max_length=300)]
 Amount = Annotated[float, Field(strict=True, ge=0, le=1e12)]
 Probability = Annotated[float, Field(strict=True, ge=0, le=1)]
@@ -74,6 +76,8 @@ class Request(Contract):
     period: Literal["month"] = "month"
     target: Value | None = None
     overrides: dict[Driver, Value] = Field(default_factory=dict)
+    input_refs: dict[Driver, Text] = Field(default_factory=dict)
+    benchmark_id: Text | None = None
     risks: list[Risk] = Field(default_factory=list, max_length=32)
     seed: int = Field(default=42, strict=True, ge=0, le=2**32 - 1)
     trials: int = Field(default=1000, strict=True, ge=1, le=100000)
@@ -86,6 +90,11 @@ class Request(Contract):
 
 
 class Context(Contract):
+    candidates: list[Quantity] = Field(default_factory=list)
+    benchmarks: list[dict] = Field(default_factory=list)
+    checks: list[dict] = Field(default_factory=list)
+    cutoff: str = ""
+    geography: str = ""
     agent_run_id: UUID
     rag_run_id: UUID
     scenario: dict
@@ -97,6 +106,9 @@ class Context(Contract):
 
 
 class Prepared(Contract):
+    resolved_target: Value | None = None
+    sources: dict[str, str] = Field(default_factory=dict)
+    conditional: list[str] = Field(default_factory=list)
     request: Request
     context: Context
     status: Literal["ready", "needs_inputs", "unsupported"]
@@ -191,11 +203,12 @@ class Result(Contract):
         ):
             raise ValueError("Result does not match input readiness")
         req = self.prepared.request
+        target = self.prepared.resolved_target or req.target
         if self.outcome and (
             self.outcome.kpi != req.model
             or self.outcome.trials != req.trials
-            or not req.target
-            or self.outcome.cases[2].lower_inclusive != req.target.mode
+            or not target
+            or self.outcome.cases[2].lower_inclusive != target.mode
         ):
             raise ValueError("Outcome does not match request")
         return self

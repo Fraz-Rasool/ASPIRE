@@ -103,7 +103,7 @@ def simulate(prepared):
         kpi=req.model,
         trials=req.trials,
         overall=projection(kpi),
-        cases=partition(kpi, req.target.mode),
+        cases=partition(kpi, (prepared.resolved_target or req.target).mode),
         risk_effects=effects,
         constraints=check_constraints(prepared, draws, kpi),
         sensitivity=sensitivity(prepared),
