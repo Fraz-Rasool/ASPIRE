@@ -19,3 +19,36 @@ def test_draws(row, data):
     assert np.array_equal(v, sample(inputs(row, data))[0]["volume"])
     data["seed"] = 44
     assert not np.array_equal(v, sample(inputs(row, data))[0]["volume"])
+
+
+def test_risks_and_limits(row, data):
+    from Aspire_Simulation.engine import apply_risks, check_constraints
+
+    risk = dict(
+        id="shipping",
+        source="test",
+        likelihood=1,
+        loss=100,
+        currency="PKR",
+        period="month",
+    )
+    data["risks"] = [risk, dict(risk, id="returns", already_included=True)]
+    row["scenario"]["constraints"] = [
+        dict(
+            id="loss",
+            label="Maximum Acceptable Loss",
+            value=20,
+            currency="PKR",
+            period="month",
+            unit="money",
+        ),
+        dict(id="geo", label="Geographic Restriction", value="Pakistan"),
+    ]
+    ready = inputs(row, data)
+    draws, rng = sample(ready)
+    adjusted, effects = apply_risks(ready.request, np.full(1000, 70.0), rng)
+    assert np.all(adjusted == -30) and [e["hits"] for e in effects] == [0, 1000]
+    checks = check_constraints(ready, draws, adjusted)
+    assert checks[0]["probability"] == 1 and checks[1]["status"] == "unverified"
+    risk["currency"] = "USD"
+    assert inputs(row, data).status == "needs_inputs"
