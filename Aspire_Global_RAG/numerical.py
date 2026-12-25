@@ -1,7 +1,11 @@
 """Bounded quantitative search within existing retrieval and publication policies."""
 
 import re
+from datetime import date
 
+from Aspire_Common.quantities import FIELDS, Quantity
+
+from .focus import body_of
 from .needs import PLACES, PUBLIC
 
 
@@ -58,3 +62,117 @@ def searches(scope, round_number, questions):
     return list(
         dict.fromkeys(questions[:6] + extra[start : start + 2] + questions[6:])
     )[:8]
+
+
+# Prices in prose are candidates only. A verified observation needs an exact
+# metric, period, geography, document and compatible unit before downstream use.
+MONEY = re.compile(
+    r"(?i)\b(?:Rs\.?|PKR)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.(\d{1,2}))?(?![\d,]|\.\d)"
+)
+PRICE = re.compile(
+    r"(?i)(?:price tag of|retail price (?:of|is)|priced at|available (?:in Pakistan )?for|selling for|sold at|price of [^.!?]{1,60} is)\s*$"
+)
+
+
+def signals(hits, observations, cutoff, geo):
+    result = []
+    try:
+        end = date.fromisoformat(cutoff[:10])
+    except (TypeError, ValueError):
+        return []
+
+    def valid(period, place):
+        if place in ("", "Unknown", None) or (geo and geo != place):
+            return False
+        try:
+            day = date.fromisoformat(
+                period[:10] if len(period) != 7 else period + "-01"
+            )
+        except (TypeError, ValueError):
+            return False
+        return 0 <= (end - day).days <= 365
+
+    def add(**kwargs):
+        try:
+            result.append(Quantity(**kwargs).model_dump())
+        except ValueError:
+            pass
+
+    for o in observations:
+        p = o.get("provenance") or {}
+        when = str(o.get("period", ""))
+        if (
+            o.get("background", True)
+            or p.get("mapping_status") != "validated"
+            or not p.get("source_id")
+            or not o.get("document_id")
+            or not valid(when, o.get("geography"))
+        ):
+            continue
+        label = o.get("metric", "")
+        key = next(
+            (
+                k
+                for k, (name, *_) in FIELDS.items()
+                if name.casefold() == label.casefold()
+            ),
+            None,
+        )
+        if not key:
+            continue
+        match = re.fullmatch(r"([A-Z]{3})(?: per (unit|hour))?", o.get("unit") or "")
+        currency = match[1] if match else None
+        unit = (
+            ("money" + ("/" + match[2] if match[2] else "")) if match else o.get("unit")
+        )
+        if unit != FIELDS[key][1]:
+            continue
+        add(
+            id="obs:" + o["id"],
+            metric=key,
+            value=o.get("value"),
+            unit=unit,
+            currency=currency,
+            period="month" if len(when) == 7 else "day",
+            geography=o["geography"],
+            date=when,
+            source=p["source_id"],
+            refs=[o["id"], o["document_id"]],
+            kind="observation",
+            subject=o.get("subject") or label,
+        )
+    for h in hits:
+        when = h.get("published_at") or ""
+        if (
+            h.get("background", True)
+            or h.get("context_only")
+            or h.get("body_words", 0) < 30
+            or not h.get("document_id")
+            or not h.get("source_id")
+            or not valid(when, h.get("geography"))
+        ):
+            continue
+        body = body_of(h["text"], h.get("title", ""))
+        for match in MONEY.finditer(body):
+            left = body[max(0, match.start() - 110) : match.start()]
+            right = body[match.end() : match.end() + 50]
+            if not PRICE.search(left) or re.match(
+                r"(?i)\s*(?:million|billion|lakh|crore|thousand|to\b|[-–])", right
+            ):
+                continue
+            add(
+                id=f"quote:{h['id']}:{match.start()}",
+                metric="price",
+                value=float(match[1].replace(",", "") + "." + (match[2] or "0")),
+                unit="quoted amount",
+                currency="PKR",
+                period="publication",
+                date=when[:10],
+                geography=h["geography"],
+                source=h.get("source_url") or h["source_id"],
+                refs=[h["id"], h["document_id"]],
+                kind="quote",
+                subject=h.get("title", ""),
+                note=left + match[0] + right,
+            )
+    return list({r["id"]: r for r in result}.values())[:64]

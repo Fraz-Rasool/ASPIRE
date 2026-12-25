@@ -6,6 +6,7 @@ from .scenario import ROLES
 from .graph import current_evidence, publishers
 from .focus import missing
 from .needs import support
+from .numerical import signals
 
 
 def assemble(s, usage):
@@ -155,6 +156,7 @@ def assemble(s, usage):
         comparative_context=related,
         decision_needs=needs,
         numeric_observations=s["numbers"],
+        numeric_candidates=signals(hits, s["numbers"], s["cutoff"], geo),
         assumption_assessments=assessments,
         constraint_checks=constraints,
         agent_contexts=contexts,

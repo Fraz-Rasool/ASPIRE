@@ -12,3 +12,27 @@ def test_targeted_search_is_bounded():
     assert searches(scope, 1, []) != searches(scope, 0, [])
     assert "hours" in str(targets(scope, {"title": "AI invoicing software"}))
     assert targets({}, {"title": "Unknown project"}) == []
+
+
+def test_only_direct_dated_quotes():
+    from Aspire_Global_RAG.numerical import signals
+
+    hit = dict(
+        id="e",
+        source_id="s",
+        document_id="d",
+        geography="Pakistan",
+        published_at="2026-02-01",
+        background=False,
+        body_words=60,
+        text="The phone is available in Pakistan for Rs. 47,999. Other items rose by Rs. 2,000.",
+    )
+
+    def extract(**changes):
+        return signals([{**hit, **changes}], [], "2026-03-01", "Pakistan")
+
+    assert [v["value"] for v in extract()] == [47999]
+    assert not extract(geography="India") and not extract(background=True)
+    assert not extract(body_words=10) and not extract(published_at="2026-05-01")
+    assert not extract(text="Price tag of Rs. 2 million")
+    assert not extract(context_only=True)

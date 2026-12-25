@@ -11,7 +11,7 @@ from . import ingestion, planning
 from .config import MIN_BODY_WORDS
 from .focus import body_of, qualifies, missing
 from . import needs
-from .numerical import searches
+from .numerical import searches, signals
 
 
 class State(TypedDict, total=False):
@@ -145,7 +145,7 @@ async def retrieve(s):
     n = s["round"]
     geo = scope["geography"]
     todo = [i for i in range(len(s["questions"])) if i not in covered]
-    if 0 not in todo and needs_more(s):
+    if 0 not in todo and (needs_more(s) or n == 1 and scope.get("numeric_queries")):
         todo.insert(0, 0)
     cutoff = s.get("cutoff", "")
     for i in todo:
@@ -184,6 +184,8 @@ async def retrieve(s):
         )
         if n == 1 and subqueries:
             query = subqueries[0]
+        elif n == 1 and i == 0 and scope.get("numeric_queries"):
+            query = scope["numeric_queries"][0]
         if i == 0:
             subqueries = searches(scope, n, subqueries)
         # Keep the final pass local. An intermediate wider search may
@@ -371,6 +373,10 @@ def build(pool, saver, package, external=None):
         graph.add_edge("discover", "package")
 
     def route(s):
+        if (s["round"] == 1 and s["scope"].get("numeric_queries")
+                and s["trace"][-1]["stage"] != "budget"
+                and not signals(s["hits"], s["numbers"], s["cutoff"], s["scope"]["geography"])):
+            return "retrieve"
         if needs_more(s):
             if s["round"] < 3 and s["trace"][-1]["stage"] != "budget":
                 return "retrieve"
