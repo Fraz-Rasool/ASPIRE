@@ -1,0 +1,164 @@
+"""Versioned M9 wire types. Only monthly models are supported in v1."""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Text = Annotated[str, Field(min_length=1, max_length=300)]
+Amount = Annotated[float, Field(strict=True, ge=0, le=1e12)]
+Probability = Annotated[float, Field(strict=True, ge=0, le=1)]
+Currency = Annotated[str, Field(pattern="^[A-Z]{3}$")]
+Driver = Literal[
+    "price",
+    "volume",
+    "unit_cost",
+    "fixed_cost",
+    "hours_saved",
+    "hourly_value",
+    "monthly_cost",
+]
+Unit = Literal["money/unit", "units", "money", "hours", "money/hour"]
+CaseName = Literal["pessimistic", "expected", "optimistic"]
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", allow_inf_nan=False, str_strip_whitespace=True
+    )
+
+
+class Value(Contract):
+    mode: Amount
+    low: Amount | None = None
+    high: Amount | None = None
+    unit: Unit
+    currency: Currency | None = None
+    period: Literal["month"]
+    source: Text
+    illustrative: bool = False
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.low is None and self.high is None:
+            return self
+        if (
+            self.low is None
+            or self.high is None
+            or not self.low <= self.mode <= self.high
+        ):
+            raise ValueError(
+                "Supply low <= mode <= high or mode alone for a fixed value"
+            )
+        return self
+
+
+class Risk(Contract):
+    id: Text
+    source: Text
+    likelihood: Probability
+    loss: Amount
+    currency: Currency
+    period: Literal["month"]
+    already_included: bool = False
+    fixture: bool = True
+
+
+class Request(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    debate_run_id: UUID
+    option: Text | None = None
+    model: Text | None = None
+    currency: Currency | None = None
+    period: Literal["month"] = "month"
+    target: Value | None = None
+    overrides: dict[Driver, Value] = Field(default_factory=dict)
+    risks: list[Risk] = Field(default_factory=list, max_length=32)
+    seed: int = Field(default=42, strict=True, ge=0, le=2**32 - 1)
+    trials: int = Field(default=1000, strict=True, ge=1, le=100000)
+
+    @model_validator(mode="after")
+    def unique_risks(self):
+        if len({r.id for r in self.risks}) != len(self.risks):
+            raise ValueError("Duplicate risk ID")
+        return self
+
+
+class Context(Contract):
+    agent_run_id: UUID
+    rag_run_id: UUID
+    scenario: dict
+    debate: dict
+    finance_source: Literal["M6", "M7", "missing"]
+    calculations: list[dict]
+    observations: list[dict]
+    warnings: list[str]
+
+
+class Prepared(Contract):
+    request: Request
+    context: Context
+    status: Literal["ready", "needs_inputs", "unsupported"]
+    missing: list[str]
+    drivers: dict[Driver, Value]
+    illustrative: bool
+
+
+class Projection(Contract):
+    minimum: float
+    median: float
+    maximum: float
+
+
+class Case(Contract):
+    name: CaseName
+    lower_inclusive: float | None
+    upper_exclusive: float | None
+    count: int = Field(ge=0)
+    probability: Probability
+    projection: Projection | None
+
+
+class Outcome(Contract):
+    kpi: Literal["sales_profit", "adoption_savings"]
+    trials: int
+    cases: list[Case] = Field(min_length=3, max_length=3)
+    overall: Projection
+    sensitivity: list[dict]
+    risk_effects: list[dict]
+    constraints: list[dict]
+    assumptions: list[str]
+
+    @model_validator(mode="after")
+    def partition(self):
+        if (
+            [c.name for c in self.cases] != ["pessimistic", "expected", "optimistic"]
+            or self.trials <= 0
+            or sum(c.count for c in self.cases) != self.trials
+        ):
+            raise ValueError("Cases must partition all trials")
+        for c in self.cases:
+            if c.probability != c.count / self.trials or (c.projection is None) != (
+                c.count == 0
+            ):
+                raise ValueError("Invalid probability or projection")
+        return self
+
+
+class Result(Contract):
+    engine_version: Literal["m9-1.0"] = "m9-1.0"
+    simulation_run_id: UUID
+    status: Literal["complete", "needs_inputs", "unsupported"]
+    prepared: Prepared
+    outcome: Outcome | None = None
+
+    @model_validator(mode="after")
+    def consistent(self):
+        expected = (
+            "complete" if self.prepared.status == "ready" else self.prepared.status
+        )
+        if self.status != expected or (self.status == "complete") != (
+            self.outcome is not None
+        ):
+            raise ValueError("Result does not match input readiness")
+        return self
