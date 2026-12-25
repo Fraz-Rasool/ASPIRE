@@ -47,7 +47,8 @@ function render(r){
  if(p.context.warnings.length)add('aside','Conditional result · '+p.context.warnings.join(' · '));
  if(p.missing.length){add('h3','Inputs to review');const list=add('ul','');p.missing.forEach(x=>add('li',x,list))}
  if(o){
-  add('h3',o.kpi.replaceAll('_',' ')+' · '+q.currency+' per month');
+  add('h3',o.kpi.replaceAll('_',' ')+' · '+(o.unit==='%'?'%':q.currency)+' per month');
+  if(r.engine_version!=='m9-1.0')add('p',o.assumptions[0]);
   add('p','Median '+format(o.overall.median)+' · Range '+format(o.overall.minimum)+' to '+format(o.overall.maximum)+' · '+format(o.trials)+' trials');
   add('small','Amounts rounded for display. Open saved JSON for exact values.');
   for(const c of o.cases){

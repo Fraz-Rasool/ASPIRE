@@ -124,6 +124,9 @@ def resolve_inputs(request, context, spec, missing):
     target = request.target
     target_key = {
         "adoption_savings": "savings_target",
+        "prevention_savings": "savings_target",
+        "pricing_change": "increment_target",
+        "inventory": "cash_target",
         "marketing_roi": "roi_target",
         "investment_return": "return_target",
     }.get(request.model, "target")

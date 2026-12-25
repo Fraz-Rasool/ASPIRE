@@ -6,8 +6,21 @@ from . import service, store
 from .adapter import InvalidParent, MissingDebate
 from .contracts import Request as SimulationRequest
 from .contracts import Result
+from .models import NOTES, PERCENT, SPECS
 
 router = APIRouter(prefix="/api/simulation", tags=["Simulation"])
+
+
+@router.get("/models")
+async def catalog():
+    return {
+        name: dict(
+            drivers=spec,
+            target="%" if name in PERCENT else "money",
+            description=NOTES[name],
+        )
+        for name, spec in SPECS.items()
+    }
 
 
 @router.post("/runs", response_model=Result)

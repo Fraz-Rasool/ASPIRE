@@ -19,8 +19,24 @@ Driver = Literal[
     "hours_saved",
     "hourly_value",
     "monthly_cost",
+    "demand",
+    "capacity",
+    "entry_cost",
+    "price_before",
+    "volume_before",
+    "orders",
+    "ad_spend",
+    "investment",
+    "monthly_inflow",
+    "monthly_expenses",
+    "stock",
+    "holding_cost",
+    "likelihood",
+    "residual",
+    "event_loss",
+    "prevention_cost",
 ]
-Unit = Literal["money/unit", "units", "money", "hours", "money/hour"]
+Unit = Literal["money/unit", "units", "money", "hours", "money/hour", "%"]
 CaseName = Literal["pessimistic", "expected", "optimistic"]
 
 
@@ -140,7 +156,17 @@ class Case(Contract):
 
 
 class Outcome(Contract):
-    kpi: Literal["sales_profit", "adoption_savings"]
+    kpi: Literal[
+        "sales_profit",
+        "adoption_savings",
+        "market_entry",
+        "pricing_change",
+        "marketing_roi",
+        "investment_return",
+        "inventory",
+        "prevention_savings",
+    ]
+    unit: Literal["money", "%"] = "money"
     trials: int
     cases: list[Case] = Field(min_length=3, max_length=3)
     overall: Projection

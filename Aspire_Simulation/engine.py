@@ -3,7 +3,7 @@
 import numpy as np
 
 from .contracts import Outcome
-from .models import calculate
+from .models import NOTES, PERCENT, calculate
 from .outcomes import partition, projection, sensitivity
 
 
@@ -22,14 +22,18 @@ def sample(prepared):
     return draws, np.random.default_rng(streams[1])
 
 
-def apply_risks(request, base, rng):
+def apply_risks(request, base, rng, denominator=None):
     result = base.copy()
     effects = []
     for risk in sorted(request.risks, key=lambda r: r.id):
         hits = 0
         if not risk.already_included:
             mask = rng.random(request.trials) < risk.likelihood
-            result[mask] -= risk.loss
+            result[mask] -= (
+                risk.loss
+                if denominator is None
+                else 100 * risk.loss / denominator[mask]
+            )
             hits = int(mask.sum())
         effects.append(
             dict(
@@ -61,10 +65,25 @@ def check_constraints(prepared, draws, kpi):
         label = row["label"]
         if (
             label == "Maximum Acceptable Loss"
+            and req.model not in PERCENT
             and currency == req.currency
             and unit in ("money", currency)
         ):
             violated = kpi < -limit
+        elif (
+            label == "Marketing Budget Limit"
+            and req.model == "marketing_roi"
+            and currency == req.currency
+            and unit in ("money", currency)
+        ):
+            violated = draws["ad_spend"] > limit
+        elif (
+            label == "Maximum Investment Budget"
+            and req.model == "investment_return"
+            and currency == req.currency
+            and unit in ("money", currency)
+        ):
+            violated = draws["investment"] > limit
         elif (
             req.model == "sales_profit"
             and label == "Production Capacity Limit"
@@ -96,11 +115,13 @@ def check_constraints(prepared, draws, kpi):
 def simulate(prepared):
     req = prepared.request
     draws, rng = sample(prepared)
-    kpi, effects = apply_risks(req, calculate(req.model, draws), rng)
+    denominator = draws.get("ad_spend", draws.get("investment"))
+    kpi, effects = apply_risks(req, calculate(req.model, draws), rng, denominator)
     # Remove floating point dust at boundaries for supported monthly currencies.
     kpi = np.round(kpi, 8)
     return Outcome(
         kpi=req.model,
+        unit="%" if req.model in PERCENT else "money",
         trials=req.trials,
         overall=projection(kpi),
         cases=partition(kpi, (prepared.resolved_target or req.target).mode),
@@ -108,6 +129,7 @@ def simulate(prepared):
         constraints=check_constraints(prepared, draws, kpi),
         sensitivity=sensitivity(prepared),
         assumptions=[
+            NOTES[req.model],
             "Independent triangular draws. Single values stay fixed.",
             "Independent risk losses in the same month. No unlisted shocks.",
             "Sensitivity varies one input at a time before risk losses.",

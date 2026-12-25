@@ -4,6 +4,7 @@ from Aspire_Global_RAG.numerical import signals
 from Aspire_Global_RAG.scenario import Scenario
 
 from .contracts import Context, Prepared
+from .models import PERCENT, SPECS
 from .resolver import diagnostics, enrich, resolve_inputs
 
 SQL = """
@@ -106,47 +107,51 @@ async def load_context(conn, debate_id):
     return resolve(row)
 
 
-SPECS = {
-    "sales_profit": {
-        "volume": ("Expected Sales Volume", "units"),
-        "price": ("Selling Price", "money/unit"),
-        "unit_cost": ("Cost per Unit", "money/unit"),
-        "fixed_cost": ("Monthly Operating Costs", "money"),
-    },
-    "adoption_savings": {
-        "hours_saved": ("Hours Saved", "hours"),
-        "hourly_value": ("Hourly Value", "money/hour"),
-        "monthly_cost": ("Monthly Adoption Cost", "money"),
-    },
-}
-
-
 def prepare(request, context):
     missing = []
     spec = SPECS.get(request.model, {})
     unsupported = bool(request.model and not spec)
     if unsupported:
         missing.append(
-            f"No model for {request.model}. Supported KPIs are monthly sales profit and adoption savings."
+            f"No model for {request.model}. Choose one of " + ", ".join(SPECS)
         )
     elif not spec:
-        missing.append("Choose sales_profit or adoption_savings")
-    if request.sales_unit and request.model != "sales_profit":
-        missing.append("Use sales_unit only for sales_profit")
+        missing.append("Choose one of " + ", ".join(SPECS))
+    if request.sales_unit and "price" not in spec:
+        missing.append("Use sales_unit only for models with per-unit prices")
     if not request.option:
         missing.append("Describe one concrete action")
     if not request.currency:
         missing.append("Specify currency")
     drivers, target, origins, notes = resolve_inputs(request, context, spec, missing)
+    pct = request.model in PERCENT
+    expected_unit = "%" if pct else "money"
     if (
         not target
-        or target.unit != "money"
+        or target.unit != expected_unit
         or target.mode <= 0
         or target.low is not None
-        or target.currency != request.currency
+        or target.currency != (None if pct else request.currency)
     ):
         missing.append(
-            "Supply a positive fixed monthly money target in the run currency"
+            "Supply a positive fixed monthly target in "
+            + ("percent (%) without currency" if pct else "the run currency")
+        )
+    for key, v in drivers.items():
+        if (
+            key in {"ad_spend", "investment"}
+            and (v.low if v.low is not None else v.mode) < 0.01
+        ):
+            missing.append(
+                f"Provide a strictly positive {key} of at least 0.01 across the range"
+            )
+        if v.unit == "%" and max(v.mode, v.high or 0) > 100:
+            missing.append("Probability cannot exceed 100%: " + key)
+    if request.model == "prevention_savings" and any(
+        not r.already_included for r in request.risks
+    ):
+        missing.append(
+            "Exclude additional shocks from the expected-loss comparison to avoid double counting"
         )
     for key in sorted(request.overrides.keys() - spec.keys()):
         missing.append("Remove unrelated override: " + key)
@@ -154,7 +159,7 @@ def prepare(request, context):
         currency = request.currency if unit.startswith("money") else None
         if key not in drivers:
             missing.append(
-                f"Provide {label} ({key}) in {currency or ''} {unit} for the same month"
+                f"Provide {label} ({key}) in {currency + ' ' if currency else ''}{unit} for the same month"
             )
     if any(r.currency != request.currency for r in request.risks):
         missing.append("Risk currency must match the KPI")
