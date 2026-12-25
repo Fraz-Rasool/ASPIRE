@@ -106,6 +106,7 @@ class Context(Contract):
 
 
 class Prepared(Contract):
+    diagnostics: list[dict] = Field(default_factory=list)
     resolved_target: Value | None = None
     sources: dict[str, str] = Field(default_factory=dict)
     conditional: list[str] = Field(default_factory=list)
@@ -187,7 +188,7 @@ class Outcome(Contract):
 
 
 class Result(Contract):
-    engine_version: Literal["m9-1.0"] = "m9-1.0"
+    engine_version: Literal["m9-1.0", "m9-1.1"] = "m9-1.1"
     simulation_run_id: UUID
     status: Literal["complete", "needs_inputs", "unsupported"]
     prepared: Prepared

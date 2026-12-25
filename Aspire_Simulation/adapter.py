@@ -4,7 +4,7 @@ from Aspire_Global_RAG.numerical import signals
 from Aspire_Global_RAG.scenario import Scenario
 
 from .contracts import Context, Prepared
-from .resolver import enrich, resolve_inputs
+from .resolver import diagnostics, enrich, resolve_inputs
 
 SQL = """
 SELECT d.agent_run_id,d.rag_run_id,d.status,d.output AS debate,
@@ -169,6 +169,7 @@ def prepare(request, context):
         drivers=drivers,
         resolved_target=target,
         sources=origins,
+        diagnostics=diagnostics(request.model, drivers, request),
         conditional=notes,
         missing=missing,
         illustrative=illustrative,

@@ -36,6 +36,14 @@ function render(r){
  $('input').value=pretty(q);report.replaceChildren();
  add('h2',q.option||'Input check');add('small',r.status+' · '+r.engine_version);
  if(p.illustrative)add('aside','Illustrative inputs · Use for testing only.');
+ for(const note of p.conditional||[])add('aside',note);
+ for(const d of [...(p.diagnostics||[]),...(p.context.checks||[])]){
+   add('strong',d.metric.replaceAll('_',' ')+' · '+(d.value===null?'Unavailable':(d.currency||'')+' '+format(d.value)+' '+d.basis));
+   add('p',d.note)
+ }
+ if(Object.keys(p.sources||{}).length)details('Resolved values and sources',{drivers:p.drivers,target:p.resolved_target,sources:p.sources});
+ if(p.context.candidates?.length)details('Source candidates · confirm units and dates',p.context.candidates);
+ if(p.context.benchmarks?.length)details('Sector benchmarks · comparisons only unless selected',p.context.benchmarks);
  if(p.context.warnings.length)add('aside','Conditional result · '+p.context.warnings.join(' · '));
  if(p.missing.length){add('h3','Inputs to review');const list=add('ul','');p.missing.forEach(x=>add('li',x,list))}
  if(o){

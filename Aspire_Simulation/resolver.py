@@ -1,5 +1,8 @@
 """Resolve only traceable quantities. Never parse a recommendation as a number."""
 
+import re
+from datetime import date
+from decimal import ROUND_CEILING, Decimal
 from math import isfinite
 
 from Aspire_Agents.quantitative import derived, scenario_quantities
@@ -30,7 +33,33 @@ def enrich(context, scenario, packet, domain):
                 g.get("selected") == q.model_dump() for g in consensus["groups"]
             ):
                 items[q.id] = q
-    context.candidates = list(items.values())
+    context.candidates = [
+        q
+        for q in items.values()
+        if not (q.kind == "quote" and re.search(r"(?i)\d (?:or more|or less)", q.note))
+    ]
+    for q in context.candidates:
+        if q.kind != "quote":
+            continue
+        # Accept only an explicit same-package wholesale and retail pair.
+        m = re.search(
+            r"(?i)(?:Rs\.?|PKR)\s*([0-9,]+) per (\d+\s*(?:kg|g|ml|litre) (bag|pack)) in the wholesale market, while the same \3 is being sold at (?:Rs\.?|PKR)\s*([0-9,]+) at retail",
+            q.note,
+        )
+        if m and float(m[4].replace(",", "")) == q.value:
+            wholesale = float(m[1].replace(",", ""))
+            context.checks.append(
+                dict(
+                    metric="quoted_spread",
+                    basis=m[2],
+                    currency=q.currency,
+                    wholesale=wholesale,
+                    retail=q.value,
+                    value=q.value - wholesale,
+                    ref=q.id,
+                    note="Reported retail minus wholesale. Excludes operating costs.",
+                )
+            )
     for b in packet.get("benchmarks", []):
         if (
             b.get("Metric") != "Gross margin"
@@ -45,6 +74,10 @@ def enrich(context, scenario, packet, domain):
             continue
         period = str(b["Period"])
         end = period + "-12-31" if len(period) == 4 else period
+        try:
+            date.fromisoformat(end)
+        except ValueError:
+            continue
         if not context.cutoff or end > context.cutoff[:10]:
             continue
         try:
@@ -118,7 +151,11 @@ def resolve_inputs(request, context, spec, missing):
                 and q.geography == context.geography
                 and q.geography
             ]
-            if v or len(matches) != 1:
+            if (
+                v
+                or len(matches) != 1
+                or any(q.metric == key and q.kind == "assumption" for q in rows)
+            ):
                 missing.append(
                     "Ambiguous, out-of-scope or conflicting reference: " + key
                 )
@@ -187,3 +224,31 @@ def resolve_inputs(request, context, spec, missing):
                 + ". Price x (1 - gross margin / 100). Check overhead overlap."
             )
     return drivers, target, origins, notes
+
+
+def diagnostics(model, drivers, request):
+    if (
+        model != "sales_profit"
+        or not {"price", "unit_cost", "fixed_cost"} <= drivers.keys()
+    ):
+        return []
+    price, cost, fixed_cost = (
+        Decimal(str(drivers[k].mode)) for k in ("price", "unit_cost", "fixed_cost")
+    )
+    margin = price - cost
+    if margin <= 0:
+        return [
+            dict(
+                metric="break_even",
+                value=None,
+                note="No positive contribution at the supplied modes.",
+            )
+        ]
+    return [
+        dict(
+            metric="break_even",
+            value=int((fixed_cost / margin).to_integral_value(rounding=ROUND_CEILING)),
+            basis=request.sales_unit or "units",
+            note="Monthly fixed cost / unit contribution, rounded up at mode before risk losses.",
+        )
+    ]
