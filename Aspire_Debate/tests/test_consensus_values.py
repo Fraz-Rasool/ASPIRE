@@ -47,3 +47,27 @@ def test_sources_and_priority():
     assert len(group["candidates"][0]["roles"]) == 2
     rows["marketing"][0]["currency"] = "USD"
     assert len(reconcile(rows, rows)["groups"]) == 2
+
+
+def test_fusion_keeps_vote_and_flags_shortfall():
+    from Aspire_Debate.fusion import fuse
+    from Aspire_Debate.tests.test_graph import sample
+
+    job = sample(unanimous=True)
+    state = dict(
+        positions=job["inputs"]["positions"],
+        check=dict(conflicts=[], detection_error=None),
+        number=1,
+        stop="consensus",
+    )
+    before = fuse(job, state)
+    job["inputs"]["quantities"] = {
+        "marketing": [number("marketing", "volume", 10, "q")],
+        "product": [number("product", "capacity", 6, "c")],
+    }
+    after = fuse(job, state)
+    assert before["agreement"] == after["agreement"]
+    assert (
+        after["review_required"]
+        and after["numeric_consensus"]["capacity_checks"][0]["shortfall"] == 4
+    )

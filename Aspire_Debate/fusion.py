@@ -1,12 +1,14 @@
 from .consensus import score
 from .constraints import checks
 from .limits import evaluate_limits
+from .consensus_values import reconcile
 
 
 def fuse(job, state):
     positions = state["positions"]
     inputs = job["inputs"]
     metrics = score(positions, job["policy"]["weights"])
+    numeric = reconcile(inputs.get("quantities", {}), positions)
     statuses = checks(positions, inputs["scenario"])
     comparisons = evaluate_limits(inputs["scenario"])
     for key, detail in comparisons.items():
@@ -32,6 +34,8 @@ def fuse(job, state):
         action = "Resolve remaining disagreements before committing."
     elif questionable:
         action = "Verify disputed or unconfirmed claims before committing."
+    elif numeric["review_required"]:
+        action = "Resolve conflicting estimates or capacity shortfalls before committing."
     elif limited:
         action = "Validate the missing evidence before full commitment."
     else:
@@ -62,6 +66,7 @@ def fuse(job, state):
         "carried": carried,
         "constraints": statuses,
         "comparisons": comparisons,
+        "numeric_consensus": numeric,
         "limited_evidence": limited,
         "confidence_cap": min(p["cap"] for p in positions.values()),
         "limitations": inputs["limitations"],
@@ -69,6 +74,7 @@ def fuse(job, state):
         "summary": " ".join(clauses),
         "review_required": bool(
             partial
+            or numeric["review_required"]
             or questionable
             or carried
             or conflicts

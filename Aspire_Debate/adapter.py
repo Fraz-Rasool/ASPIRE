@@ -3,6 +3,7 @@
 import re
 
 from Aspire_Agents.contracts import Packet, Result
+from Aspire_Agents.quantitative import quantities
 from Aspire_Global_RAG.scenario import ROLES, Scenario
 
 from .contracts import Position
@@ -34,6 +35,7 @@ def adapt(output, roles, *, minimum=2):
     if not scenario.title.strip() or len(set(re.findall(r"\w+", proposal))) < 2:
         raise ValueError("Missing shared business proposal")
     positions = {}
+    numeric = {}
     sources = {}
     invalid = []
     for role in ROLES:
@@ -95,6 +97,9 @@ def adapt(output, roles, *, minimum=2):
             "claims": [claim.model_dump() for claim in d.claims],
         }
         sources[role] = valid
+        # Recompute from the stored packet, including legacy runs. Free text
+        # and edited decision payloads cannot introduce numerical inputs.
+        numeric[role] = [q.model_dump() for q in quantities(packet)]
     if len(positions) < minimum:
         raise ValueError(
             "At least two valid M6 positions on the same proposal are required"
@@ -103,6 +108,7 @@ def adapt(output, roles, *, minimum=2):
         "proposal": proposal,
         "scenario": scenario.model_dump(),
         "positions": positions,
+        "quantities": numeric,
         "excluded": invalid,
         "sources": sources,
         "limitations": output.get("limitations", []),

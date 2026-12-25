@@ -76,6 +76,7 @@ async def recover(pool, job):
         else:
             data["positions"].update(validated["positions"])
             data["sources"].update(validated["sources"])
+            data.setdefault("quantities", {}).update(validated["quantities"])
             data["excluded"].remove(role)
             data["recovered"][role] = saved
             status[role] = "recovered"

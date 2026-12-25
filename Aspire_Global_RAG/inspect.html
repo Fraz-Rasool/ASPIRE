@@ -62,6 +62,7 @@ function showDebate(){
  if(retained.length)add('p','Unsuccessful replies · '+retained.map(e=>e.stage+' in round '+e.round).join(', '));
  if(result){
   add('aside',result.summary);
+  if(result.numeric_consensus)expand('Numerical agreement and capacity checks',result.numeric_consensus);
   if(result.review_required||result.gaps.length||result.carried.length)add('strong','Review required before acting');
   if(Object.keys(result.conflicts).length)add('p','Remaining disagreements · '+Object.keys(result.conflicts).length);
   add('small','Agreement measures how closely the stances match. It does not measure decision accuracy.');
@@ -187,7 +188,7 @@ function decision(v){
    add('pre',pretty(source),el)
   }
  }
- for(const [label,value] of Object.entries({'Missing inputs':d.missing_inputs,'Assumptions':d.assumptions,'Constraints':d.constraint_checks,'Calculations':r.packet.calculations,'Benchmark comparisons':r.packet.benchmarks,'Methods consulted':r.packet.methods,'Methods cited':d.method_ids,'Limitations':r.packet.limitations})){
+ for(const [label,value] of Object.entries({'Simulation quantities':r.quantities||[],'Missing inputs':d.missing_inputs,'Assumptions':d.assumptions,'Constraints':d.constraint_checks,'Calculations':r.packet.calculations,'Benchmark comparisons':r.packet.benchmarks,'Methods consulted':r.packet.methods,'Methods cited':d.method_ids,'Limitations':r.packet.limitations})){
   if(!Object.keys(value).length)continue;
   const el=add('details','',box);add('summary',label,el);add('pre',pretty(value),el)
  }
