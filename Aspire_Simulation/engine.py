@@ -57,7 +57,13 @@ def check_constraints(prepared, draws, kpi):
             row.get("custom")
             or type(limit) not in (float, int)
             or not 0 <= limit <= 1e12
-            or row.get("period") not in ("month", "monthly", "per month")
+            or (
+                row.get("period") not in ("month", "monthly", "per month")
+                and not (
+                    row["label"] == "Maximum Investment Budget"
+                    and row.get("period") is None
+                )
+            )
         ):
             continue
         unit = row.get("unit")
@@ -81,16 +87,21 @@ def check_constraints(prepared, draws, kpi):
             label == "Maximum Investment Budget"
             and req.model == "investment_return"
             and currency == req.currency
-            and unit in ("money", currency)
+            and unit in (None, "money", currency)
         ):
             violated = draws["investment"] > limit
         elif (
-            req.model == "sales_profit"
+            req.model in {"sales_profit", "market_entry", "pricing_change"}
             and label == "Production Capacity Limit"
             and unit == (req.sales_unit or "units")
             and currency is None
         ):
-            violated = draws["volume"] > limit
+            actual = (
+                np.minimum(draws["capacity"], draws["demand"])
+                if req.model == "market_entry"
+                else draws["volume"]
+            )
+            violated = actual > limit
         elif (
             req.model == "sales_profit"
             and label == "Minimum Acceptable Profit Margin"

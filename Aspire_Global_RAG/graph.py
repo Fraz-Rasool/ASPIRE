@@ -11,7 +11,7 @@ from . import ingestion, planning
 from .config import MIN_BODY_WORDS
 from .focus import body_of, qualifies, missing
 from . import needs
-from .numerical import searches, signals
+from .numerical import searches, signals, series_queries
 
 
 class State(TypedDict, total=False):
@@ -202,7 +202,7 @@ async def retrieve(s):
                     query if len(query) >= 3 else s["scenario"]["description"],
                     scope["domain"],
                     "" if wider else geo,
-                    scope["metrics"] if i == 0 else [],
+                    series_queries(scope, n) if i == 0 else [],
                     background=n == 2,
                     public_topic=lookup,
                     scope=dict(scope, unresolved=unresolved),

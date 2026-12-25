@@ -16,7 +16,11 @@ def targets(scope, scenario):
     ).lower()
     words = re.findall("[a-z]+", text)
     terms = list(
-        dict.fromkeys(w.rstrip("s") for w in words if w.rstrip("s") in PUBLIC)
+        dict.fromkeys(
+            w if w in PUBLIC else w.removesuffix("s")
+            for w in words
+            if w in PUBLIC or w.removesuffix("s") in PUBLIC
+        )
     )[:3]
     if not terms:
         terms = sorted(set(scope.get("public_terms", ())) & PUBLIC)[:3]
@@ -64,6 +68,31 @@ def searches(scope, round_number, questions):
     )[:8]
 
 
+def series_queries(scope, n):
+    """Only search subject-qualified series. Unqualified sales may belong to any sector."""
+    original = list(scope["metrics"])
+    queries = scope.get("numeric_queries", [])
+    if not queries:
+        return original
+    subject = queries[0].split()[0]
+    if subject not in PUBLIC:
+        return original
+    keys = ["price", "volume", "unit_cost", "demand"]
+    if "subscription fee" in queries[0]:
+        keys = ["monthly_cost", "hours_saved", "hourly_value", "tasks"]
+    if "incident" in queries[0]:
+        keys = ["likelihood", "event_loss", "residual", "prevention_cost"]
+    if "acquisition" in queries[0]:
+        keys = ["conversion", "ad_spend", "orders", "leads"]
+    offset = (n * 2) % 4
+    return list(
+        dict.fromkeys(
+            original
+            + [subject + " " + FIELDS[k][0] for k in keys[offset:] + keys[:offset]]
+        )
+    )[:4]
+
+
 # Prices in prose are candidates only. A verified observation needs an exact
 # metric, period, geography, document and compatible unit before downstream use.
 MONEY = re.compile(
@@ -109,7 +138,12 @@ def signals(hits, observations, cutoff, geo):
             or not valid(when, o.get("geography"))
         ):
             continue
-        label = o.get("metric", "")
+        label = o.get("metric") or ""
+        subject, _, measure = label.partition(" ")
+        if subject.casefold() in PUBLIC:
+            label = measure
+        else:
+            subject = ""
         key = next(
             (
                 k
@@ -139,7 +173,7 @@ def signals(hits, observations, cutoff, geo):
             source=p["source_id"],
             refs=[o["id"], o["document_id"]],
             kind="observation",
-            subject=o.get("subject") or label,
+            subject=o.get("subject") or subject or label,
         )
     for h in hits:
         when = h.get("published_at") or ""
@@ -154,10 +188,13 @@ def signals(hits, observations, cutoff, geo):
             continue
         body = body_of(h["text"], h.get("title", ""))
         for match in MONEY.finditer(body):
+            if h["geography"] != "Pakistan" and not match[0].upper().startswith("PKR"):
+                continue
             left = body[max(0, match.start() - 110) : match.start()]
             right = body[match.end() : match.end() + 50]
             if not PRICE.search(left) or re.match(
-                r"(?i)\s*(?:million|billion|lakh|crore|thousand|to\b|[-–])", right
+                r"(?i)\s*(?:million|billion|lakh|crore|thousand|or more|or less|to\b|[-–])",
+                right,
             ):
                 continue
             add(

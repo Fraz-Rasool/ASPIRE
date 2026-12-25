@@ -36,3 +36,23 @@ def test_only_direct_dated_quotes():
     assert not extract(body_words=10) and not extract(published_at="2026-05-01")
     assert not extract(text="Price tag of Rs. 2 million")
     assert not extract(context_only=True)
+
+
+def test_scoped_series():
+    from Aspire_Global_RAG.numerical import series_queries, signals
+
+    scope = {"metrics": [], "numeric_queries": ["perfume Pakistan retail price"]}
+    assert "perfume Selling Price" in series_queries(scope, 0)
+    obs = dict(
+        id="o",
+        metric="Perfume Selling Price",
+        period="2026-01",
+        unit="PKR per unit",
+        value=100,
+        geography="Pakistan",
+        background=False,
+        provenance=dict(source_id="s", mapping_status="validated"),
+        document_id="d",
+    )
+    assert signals([], [obs], "2026-02-02", "Pakistan")[0]["subject"] == "Perfume"
+    assert not signals([], [dict(obs, period="2024-01")], "2026-02-02", "Pakistan")

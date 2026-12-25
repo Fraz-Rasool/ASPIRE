@@ -39,6 +39,11 @@ async def evaluate(options, folder, save):
                 "title": context.scenario["title"],
                 "debate": row["debate"],
                 "warnings": " | ".join(context.warnings),
+                "market_candidates": sum(
+                    q.kind in ("quote", "observation") for q in context.candidates
+                ),
+                "sector_comparators": len(context.benchmarks),
+                "matched_checks": len(context.checks),
             }
             for label, params in [("original", {}), ("supplement", options.get(name))]:
                 if params is None:
@@ -66,7 +71,13 @@ async def evaluate(options, folder, save):
                     )
                 )
                 entry[label] = (
-                    ("illustrative" if prepared.illustrative else "supplied")
+                    (
+                        "illustrative"
+                        if prepared.illustrative
+                        else "conditional"
+                        if prepared.conditional
+                        else "supplied"
+                    )
                     if result.outcome
                     else result.status
                 )
@@ -83,6 +94,10 @@ async def evaluate(options, folder, save):
                     )
                     if result.outcome:
                         entry["supplement_median"] = result.outcome.overall.median
+                        entry["supplement_unit"] = result.outcome.unit
+                        entry["supplement_sources"] = json.dumps(
+                            prepared.sources, sort_keys=True
+                        )
                         for case in result.outcome.cases:
                             entry["supplement_" + case.name] = case.probability
             summary.append(entry)

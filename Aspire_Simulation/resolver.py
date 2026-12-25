@@ -33,21 +33,19 @@ def enrich(context, scenario, packet, domain):
                 g.get("selected") == q.model_dump() for g in consensus["groups"]
             ):
                 items[q.id] = q
-    context.candidates = [
-        q
-        for q in items.values()
-        if not (q.kind == "quote" and re.search(r"(?i)\d (?:or more|or less)", q.note))
-    ]
+    context.candidates = list(items.values())
     for q in context.candidates:
         if q.kind != "quote":
             continue
         # Accept only an explicit same-package wholesale and retail pair.
         m = re.search(
-            r"(?i)(?:Rs\.?|PKR)\s*([0-9,]+) per (\d+\s*(?:kg|g|ml|litre) (bag|pack)) in the wholesale market, while the same \3 is being sold at (?:Rs\.?|PKR)\s*([0-9,]+) at retail",
+            r"(?i)(?:Rs\.?|PKR)\s*(\d{1,3}(?:,\d{3})+|\d+) per (\d+\s*(?:kg|g|ml|litre) (bag|pack)) in the wholesale market, while the same \3 is being sold at (?:Rs\.?|PKR)\s*(\d{1,3}(?:,\d{3})+|\d+) at retail",
             q.note,
         )
         if m and float(m[4].replace(",", "")) == q.value:
             wholesale = float(m[1].replace(",", ""))
+            if not 0 < wholesale <= 1e12:
+                continue
             context.checks.append(
                 dict(
                     metric="quoted_spread",
@@ -145,6 +143,34 @@ def resolve_inputs(request, context, spec, missing):
         v = request.overrides.get(key) or saved(key, unit, cur)
         origin = "override" if key in request.overrides else v.source if v else ""
         if ref:
+            pair = next(
+                (
+                    r
+                    for r in context.checks
+                    if r.get("ref") == ref and r.get("metric") == "quoted_spread"
+                ),
+                None,
+            )
+            if pair and pair["basis"] != request.sales_unit:
+                missing.append(
+                    "Use the exact package unit from the paired quote: " + pair["basis"]
+                )
+                continue
+            if (
+                pair
+                and key == "unit_cost"
+                and request.input_refs.get("price") == ref
+                and origins.get("price") == "M4:" + ref
+                and not v
+                and not request.benchmark_id
+                and not any(q.metric == key and q.kind == "assumption" for q in rows)
+            ):
+                origins[key] = "M4:wholesale:" + ref
+                drivers[key] = fixed(pair["wholesale"], unit, cur, origins[key])
+                notes.append(
+                    "Selected wholesale price as variable cost. Confirm delivery, handling and other costs."
+                )
+                continue
             matches = [
                 q
                 for q in rows
@@ -166,7 +192,7 @@ def resolve_inputs(request, context, spec, missing):
             q = matches[0]
             if q.kind == "quote" and key == "price" and request.sales_unit:
                 notes.append(
-                    "Owner-selected market price proxy. Confirm product, unit and date: "
+                    "Selected market price proxy. Confirm product, unit and date: "
                     + q.id
                 )
             elif q.kind != "observation" or q.period != "month" or q.unit != unit:

@@ -106,3 +106,103 @@ def test_validated_observation(row, data):
     assert prepare(Request(**data), resolve(row)).drivers["price"].mode == 10
     row["observations"][0]["background"] = True
     assert prepare(Request(**data), resolve(row)).status == "needs_inputs"
+
+
+def test_matched_market_prices(row, data):
+    row.update(
+        geography="Pakistan",
+        cutoff="2026-03-01",
+        evidence=[
+            dict(
+                id="e",
+                source_id="s",
+                document_id="d",
+                geography="Pakistan",
+                published_at="2026-01-01",
+                background=False,
+                body_words=55,
+                text="A sample product costs Rs80 per 3kg bag in the wholesale market, while the same bag is being sold at Rs90 at retail outlets.",
+            )
+        ],
+    )
+    ctx = resolve(row)
+    ref = ctx.checks[0]["ref"]
+    data.update(
+        sales_unit="3kg bag", overrides={}, input_refs=dict(price=ref, unit_cost=ref)
+    )
+    p = prepare(Request(**data), ctx)
+    assert (
+        p.status == "needs_inputs"
+        and p.drivers["unit_cost"].mode == 80
+        and p.drivers["price"].mode == 90
+    )
+    data["sales_unit"] = "1kg bag"
+    assert not prepare(Request(**data), ctx).drivers
+
+
+def test_end_to_end_without_generated_numbers(row, data):
+    """Only scenario values feed the numeric result, even with an empty claim list."""
+    import json
+
+    from Aspire_Agents.adapter import packets
+    from Aspire_Agents.runner import validate
+    from Aspire_Debate.adapter import adapt
+    from Aspire_Debate.configuration import WEIGHTS
+    from Aspire_Debate.fusion import fuse
+
+    row["scenario"]["assumptions"] = [
+        dict(
+            id=str(i),
+            label=label,
+            custom=True,
+            value=n,
+            unit=unit,
+            period="month",
+            currency="PKR" if unit.startswith("money") else None,
+        )
+        for i, (label, n, unit) in enumerate(
+            [
+                ("Monthly Leads", 500, "leads"),
+                ("Conversion Rate", 10, "%"),
+                ("Units per Order", 2, "units/order"),
+                ("Selling Price", 60, "money/unit"),
+                ("Cost per Unit", 40, "money/unit"),
+                ("Monthly Advertising Spend", 1000, "money"),
+                ("Target Marketing ROI", 30, "%"),
+            ]
+        )
+    ]
+    output = dict(
+        scenario=row["scenario"],
+        quality={"limited_evidence": True},
+        agent_contexts={r: dict(evidence_refs=[]) for r in WEIGHTS},
+        evidence=[],
+    )
+    roles = {}
+    for role, p in packets(output).items():
+        raw = json.dumps(
+            dict(
+                recommendation="Test the campaign first.",
+                alternative="Wait.",
+                claims=[],
+                assumptions=[],
+                constraint_checks={},
+                missing_inputs=["Verify costs"],
+                confidence=0.5,
+            )
+        )
+        roles[role] = {**validate(raw, p, {}).model_dump(), "packet": p.model_dump()}
+    inputs = adapt(output, roles)
+    row["debate"] = fuse(
+        dict(inputs=inputs, policy=dict(weights=WEIGHTS)),
+        dict(
+            positions=inputs["positions"],
+            number=1,
+            stop="consensus",
+            check=dict(conflicts=[], detection_error=None),
+        ),
+    )
+    data.update(model="marketing_roi", target=None, overrides={})
+    result = run(prepare(Request(**data), resolve(row)))
+    assert result.prepared.sources["orders"] == "M6:derived:orders"
+    assert result.outcome.overall.median == 100 and result.prepared.context.warnings
