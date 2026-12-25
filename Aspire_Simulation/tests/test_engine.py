@@ -52,3 +52,31 @@ def test_risks_and_limits(row, data):
     assert checks[0]["probability"] == 1 and checks[1]["status"] == "unverified"
     risk["currency"] = "USD"
     assert inputs(row, data).status == "needs_inputs"
+
+
+def test_boundaries():
+    from Aspire_Simulation.outcomes import partition
+
+    cases = partition(np.array([-1, 0, 40, 100, 150]), 100)
+    assert [c.count for c in cases] == [1, 2, 2]
+    assert cases[1].projection.median == 20
+
+
+def test_simulation(row, data):
+    from Aspire_Simulation.engine import simulate
+
+    result = simulate(inputs(row, data))
+    assert result.overall.median == 70
+    assert result.cases[0].projection is None and result.cases[0].upper_exclusive == 0
+    assert [c.probability for c in result.cases] == [0, 1, 0]
+    data["overrides"]["volume"].update(low=0, high=80)
+    data["overrides"]["unit_cost"].update(low=3, high=6)
+    out = simulate(inputs(row, data))
+    assert out == simulate(inputs(row, data))
+    assert sum(c.count for c in out.cases) == 1000 and all(
+        c.count > 0 for c in out.cases
+    )
+    assert abs(sum(c.probability for c in out.cases) - 1) < 1e-12
+    assert (
+        out.sensitivity[0]["driver"] == "volume" and out.sensitivity[0]["swing"] == 480
+    )

@@ -2,6 +2,10 @@
 
 import numpy as np
 
+from .contracts import Outcome
+from .models import calculate
+from .outcomes import partition, projection, sensitivity
+
 
 def sample(prepared):
     if prepared.status != "ready":
@@ -87,3 +91,26 @@ def check_constraints(prepared, draws, kpi):
             probability=count / req.trials,
         )
     return checks
+
+
+def simulate(prepared):
+    req = prepared.request
+    draws, rng = sample(prepared)
+    kpi, effects = apply_risks(req, calculate(req.model, draws), rng)
+    # Remove floating point dust at boundaries for supported monthly currencies.
+    kpi = np.round(kpi, 8)
+    return Outcome(
+        kpi=req.model,
+        trials=req.trials,
+        overall=projection(kpi),
+        cases=partition(kpi, req.target.mode),
+        risk_effects=effects,
+        constraints=check_constraints(prepared, draws, kpi),
+        sensitivity=sensitivity(prepared),
+        assumptions=[
+            "Independent triangular draws. Single values stay fixed.",
+            "Independent risk losses in the same month. No unlisted shocks.",
+            "Sensitivity varies one input at a time before risk losses.",
+            "KPI rounded to eight decimal places before grouping. Constraints flag trials without changing them.",
+        ],
+    )
