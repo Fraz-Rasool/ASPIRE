@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from Aspire_Global_RAG.scenario import Contract, Scenario
+from Aspire_Common.quantities import Quantity
 
 Role = Literal["ceo", "finance", "marketing", "product"]
 
@@ -14,6 +15,7 @@ class Start(Contract):
 
 
 class Packet(Contract):
+    numeric_candidates: list[Quantity] = Field(default_factory=list)
     role: Role
     scenario: Scenario
     domain: str
@@ -57,6 +59,7 @@ class Decision(Contract):
 
 
 class Result(Contract):
+    quantities: list[Quantity] = Field(default_factory=list)
     version: Literal["1.0"] = "1.0"
     role: Role
     status: Literal["complete", "limited", "failed"]

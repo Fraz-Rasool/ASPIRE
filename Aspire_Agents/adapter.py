@@ -3,6 +3,7 @@
 from Aspire_Global_RAG.scenario import ROLES, Scenario
 
 from .contracts import Packet
+from Aspire_Global_RAG.numerical import signals
 
 
 def resolve(items, refs):
@@ -19,6 +20,10 @@ def packets(output):
     cap = quality.get("confidence_cap")
     cap = min(1 if cap is None else cap, 0.6 if limited else 1)
     result = {}
+    numbers = output.get("numeric_candidates")
+    if numbers is None:
+        numbers = signals(output["evidence"],output.get("numeric_observations",[]),
+                          output.get("cutoff",""),output.get("geography",""))
     for role in ROLES:
         ctx = output["agent_contexts"][role]
         hits = resolve(output["evidence"], ctx["evidence_refs"])
@@ -40,6 +45,7 @@ def packets(output):
         if len(ids) != len(set(ids)):
             raise ValueError("Overlapping reference groups")
         result[role] = Packet(
+            numeric_candidates=[v for v in numbers if v["refs"][0] in ids],
             role=role,
             scenario=scenario,
             domain=output.get("domain") or scenario.domain,
