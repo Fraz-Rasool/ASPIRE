@@ -53,7 +53,7 @@ def check_constraints(prepared, draws, kpi):
             row.get("custom")
             or type(limit) not in (float, int)
             or not 0 <= limit <= 1e12
-            or row.get("period") not in ("month", "monthly")
+            or row.get("period") not in ("month", "monthly", "per month")
         ):
             continue
         unit = row.get("unit")
@@ -68,7 +68,7 @@ def check_constraints(prepared, draws, kpi):
         elif (
             req.model == "sales_profit"
             and label == "Production Capacity Limit"
-            and unit == "units"
+            and unit == (req.sales_unit or "units")
             and currency is None
         ):
             violated = draws["volume"] > limit

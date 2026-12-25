@@ -72,6 +72,11 @@ async def evaluate(options, folder, save):
                 )
                 entry[label + "_reasons"] = " | ".join(prepared.missing)
                 entry[label + "_run"] = str(result.simulation_run_id) if save else ""
+                if save:
+                    entry[label + "_link"] = (
+                        "http://127.0.0.1:8001/simulation?run="
+                        + str(result.simulation_run_id)
+                    )
                 if label == "supplement":
                     entry.update(
                         model=req.model, option=req.option, currency=req.currency

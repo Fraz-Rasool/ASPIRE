@@ -109,14 +109,22 @@ SPECS = {
 }
 
 
-def saved_value(rows, label, unit, currency):
+def saved_value(rows, label, unit, currency, sales_unit):
     matches = [r for r in rows if r["label"] == label]
     if len(matches) != 1:
         return None
     row = matches[0]
-    if row.get("period") not in ("month", "monthly") or row.get("currency") != currency:
+    if (
+        row.get("period") not in ("month", "monthly", "per month")
+        or row.get("currency") != currency
+    ):
         return None
-    if row.get("unit") not in {unit, currency if unit == "money" else unit}:
+    allowed = {unit}
+    if unit == "money" and currency:
+        allowed.add(currency)
+    if sales_unit and unit in {"money/unit", "units"}:
+        allowed = {sales_unit}
+    if row.get("unit") not in allowed:
         return None
     try:
         return Value(
@@ -135,8 +143,14 @@ def prepare(request, context):
     drivers = {}
     spec = SPECS.get(request.model, {})
     unsupported = bool(request.model and not spec)
-    if not spec:
+    if unsupported:
+        missing.append(
+            f"No model for {request.model}. Supported KPIs are monthly sales profit and adoption savings."
+        )
+    elif not spec:
         missing.append("Choose sales_profit or adoption_savings")
+    if request.sales_unit and request.model != "sales_profit":
+        missing.append("Use sales_unit only for sales_profit")
     if not request.option:
         missing.append("Describe one concrete action")
     if not request.currency:
@@ -157,7 +171,7 @@ def prepare(request, context):
     for key, (label, unit) in spec.items():
         currency = request.currency if unit.startswith("money") else None
         value = request.overrides.get(key) or saved_value(
-            context.scenario["assumptions"], label, unit, currency
+            context.scenario["assumptions"], label, unit, currency, request.sales_unit
         )
         if not value or value.unit != unit or value.currency != currency:
             missing.append(

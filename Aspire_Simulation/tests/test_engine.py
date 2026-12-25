@@ -80,3 +80,63 @@ def test_simulation(row, data):
     assert (
         out.sensitivity[0]["driver"] == "volume" and out.sensitivity[0]["swing"] == 480
     )
+
+
+def test_m6_sales_basis(row, data):
+    from Aspire_Simulation.engine import simulate
+
+    data.update(overrides={}, sales_unit="bottle")
+    row["scenario"]["assumptions"] = [
+        dict(id=str(i), label=label, value=n, unit=u, period="per month", currency=c)
+        for i, (label, n, u, c) in enumerate(
+            [
+                ("Selling Price", 10, "bottle", "PKR"),
+                ("Cost per Unit", 4, "bottle", "PKR"),
+                ("Expected Sales Volume", 20, "bottle", None),
+                ("Monthly Operating Costs", 50, "money", "PKR"),
+            ]
+        )
+    ]
+    row["scenario"]["constraints"] = [
+        dict(
+            id="capacity",
+            label="Production Capacity Limit",
+            unit="bottle",
+            period="month",
+            value=19,
+        )
+    ]
+    out = simulate(inputs(row, data))
+    assert out.overall.median == 70 and out.constraints[0]["violations"] == 1000
+    row["scenario"]["assumptions"][1]["unit"] = "carton"
+    assert inputs(row, data).status == "needs_inputs"
+
+
+def test_savings_trial(row, data):
+    from Aspire_Simulation.engine import simulate
+
+    from .conftest import value
+
+    data.update(
+        model="adoption_savings",
+        overrides=dict(
+            hours_saved=value(10, "hours"),
+            hourly_value=value(500, "money/hour"),
+            monthly_cost=value(4900),
+        ),
+    )
+    result = simulate(inputs(row, data))
+    assert result.cases[2].count == 1000
+    assert result.overall.median == 100
+
+
+def test_corrupt_result(row, data):
+    import pytest
+
+    from Aspire_Simulation.contracts import Result
+    from Aspire_Simulation.service import run
+
+    raw = run(inputs(row, data)).model_dump()
+    raw["outcome"]["cases"][1]["upper_exclusive"] = 50
+    with pytest.raises(ValueError):
+        Result.model_validate(raw)

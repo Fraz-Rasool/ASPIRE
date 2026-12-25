@@ -69,6 +69,7 @@ class Request(Contract):
     debate_run_id: UUID
     option: Text | None = None
     model: Text | None = None
+    sales_unit: Text | None = None
     currency: Currency | None = None
     period: Literal["month"] = "month"
     target: Value | None = None
@@ -109,6 +110,12 @@ class Projection(Contract):
     median: float
     maximum: float
 
+    @model_validator(mode="after")
+    def ordered(self):
+        if not self.minimum <= self.median <= self.maximum:
+            raise ValueError("Projection must be ordered")
+        return self
+
 
 class Case(Contract):
     name: CaseName
@@ -137,7 +144,29 @@ class Outcome(Contract):
             or sum(c.count for c in self.cases) != self.trials
         ):
             raise ValueError("Cases must partition all trials")
+        loss, middle, gain = self.cases
+        if (
+            loss.lower_inclusive is not None
+            or loss.upper_exclusive != 0
+            or middle.lower_inclusive != 0
+            or middle.upper_exclusive is None
+            or middle.upper_exclusive <= 0
+            or gain.lower_inclusive != middle.upper_exclusive
+            or gain.upper_exclusive is not None
+        ):
+            raise ValueError("Non-contiguous case boundaries")
         for c in self.cases:
+            if c.projection and (
+                (
+                    c.lower_inclusive is not None
+                    and c.projection.minimum < c.lower_inclusive
+                )
+                or (
+                    c.upper_exclusive is not None
+                    and c.projection.maximum >= c.upper_exclusive
+                )
+            ):
+                raise ValueError("Projection outside case boundaries")
             if c.probability != c.count / self.trials or (c.projection is None) != (
                 c.count == 0
             ):
@@ -161,4 +190,12 @@ class Result(Contract):
             self.outcome is not None
         ):
             raise ValueError("Result does not match input readiness")
+        req = self.prepared.request
+        if self.outcome and (
+            self.outcome.kpi != req.model
+            or self.outcome.trials != req.trials
+            or not req.target
+            or self.outcome.cases[2].lower_inclusive != req.target.mode
+        ):
+            raise ValueError("Outcome does not match request")
         return self
