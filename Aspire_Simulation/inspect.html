@@ -27,7 +27,8 @@ progress{width:100%;accent-color:#5026bf}small{color:#605975}summary{cursor:poin
 <script>
 const $=id=>document.getElementById(id), pretty=x=>JSON.stringify(x,null,2), params=new URLSearchParams(location.search);
 const base='/api/simulation/runs', report=$('report');
-const format=n=>n.toLocaleString('en',{maximumFractionDigits:8});
+const format=n=>n.toLocaleString('en',{maximumFractionDigits:2});
+const percent=n=>(n*100).toLocaleString('en',{maximumFractionDigits:4})+'%';
 function add(tag,text,parent=report){const element=document.createElement(tag);element.textContent=text;parent.append(element);return element}
 function details(title,value){const block=add('details','');add('summary',title,block);add('pre',pretty(value),block)}
 function render(r){
@@ -39,9 +40,10 @@ function render(r){
  if(p.missing.length){add('h3','Inputs to review');const list=add('ul','');p.missing.forEach(x=>add('li',x,list))}
  if(o){
   add('h3',o.kpi.replaceAll('_',' ')+' · '+q.currency+' per month');
-  add('p','Median '+format(o.overall.median)+' · Range '+format(o.overall.minimum)+' to '+format(o.overall.maximum)+' · '+o.trials+' trials');
+  add('p','Median '+format(o.overall.median)+' · Range '+format(o.overall.minimum)+' to '+format(o.overall.maximum)+' · '+format(o.trials)+' trials');
+  add('small','Amounts rounded for display. Open saved JSON for exact values.');
   for(const c of o.cases){
-   const box=add('article',''),label=add('strong',c.name,box);add('span',format(c.probability*100)+'%',label);
+   const box=add('article',''),label=add('strong',c.name,box);add('span',percent(c.probability),label);
    const bar=add('progress','',box);bar.value=c.probability;bar.setAttribute('aria-label',c.name);
    const bounds=[c.lower_inclusive===null?'':'≥ '+format(c.lower_inclusive),c.upper_exclusive===null?'':'< '+format(c.upper_exclusive)].filter(Boolean).join(' and ');
    add('div',bounds+' · '+c.count+' trials · '+(c.projection?'Median '+format(c.projection.median):'No sampled projection'),box)
