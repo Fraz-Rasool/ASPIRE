@@ -2,7 +2,7 @@
 
 from Aspire_Global_RAG.scenario import Scenario
 
-from .contracts import Context
+from .contracts import Context, Prepared, Value
 
 SQL = """
 SELECT d.agent_run_id,d.rag_run_id,d.status,d.output AS debate,
@@ -92,3 +92,91 @@ def resolve(row):
 async def load_context(conn, debate_id):
     row = await (await conn.execute(SQL, (debate_id,))).fetchone()
     return resolve(row)
+
+
+SPECS = {
+    "sales_profit": {
+        "volume": ("Expected Sales Volume", "units"),
+        "price": ("Selling Price", "money/unit"),
+        "unit_cost": ("Cost per Unit", "money/unit"),
+        "fixed_cost": ("Monthly Operating Costs", "money"),
+    },
+    "adoption_savings": {
+        "hours_saved": ("Hours Saved", "hours"),
+        "hourly_value": ("Hourly Value", "money/hour"),
+        "monthly_cost": ("Monthly Adoption Cost", "money"),
+    },
+}
+
+
+def saved_value(rows, label, unit, currency):
+    matches = [r for r in rows if r["label"] == label]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    if row.get("period") not in ("month", "monthly") or row.get("currency") != currency:
+        return None
+    if row.get("unit") not in {unit, currency if unit == "money" else unit}:
+        return None
+    try:
+        return Value(
+            mode=row["value"],
+            unit=unit,
+            currency=currency,
+            period="month",
+            source="M4:" + row["id"],
+        )
+    except ValueError:
+        return None
+
+
+def prepare(request, context):
+    missing = []
+    drivers = {}
+    spec = SPECS.get(request.model, {})
+    unsupported = bool(request.model and not spec)
+    if not spec:
+        missing.append("Choose sales_profit or adoption_savings")
+    if not request.option:
+        missing.append("Describe one concrete action")
+    if not request.currency:
+        missing.append("Specify currency")
+    target = request.target
+    if (
+        not target
+        or target.unit != "money"
+        or target.mode <= 0
+        or target.low is not None
+        or target.currency != request.currency
+    ):
+        missing.append(
+            "Supply a positive fixed monthly money target in the run currency"
+        )
+    for key in sorted(request.overrides.keys() - spec.keys()):
+        missing.append("Remove unrelated override: " + key)
+    for key, (label, unit) in spec.items():
+        currency = request.currency if unit.startswith("money") else None
+        value = request.overrides.get(key) or saved_value(
+            context.scenario["assumptions"], label, unit, currency
+        )
+        if not value or value.unit != unit or value.currency != currency:
+            missing.append(
+                f"Provide {key} in {currency or ''} {unit} for the same month"
+            )
+        else:
+            drivers[key] = value
+    if any(r.currency != request.currency for r in request.risks):
+        missing.append("Risk currency must match the KPI")
+    illustrative = (
+        any(v.illustrative for v in request.overrides.values())
+        or bool(target and target.illustrative)
+        or any(r.fixture for r in request.risks)
+    )
+    return Prepared(
+        request=request,
+        context=context,
+        drivers=drivers,
+        missing=missing,
+        illustrative=illustrative,
+        status="unsupported" if unsupported else "needs_inputs" if missing else "ready",
+    )
