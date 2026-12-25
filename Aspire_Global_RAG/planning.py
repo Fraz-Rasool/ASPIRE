@@ -10,6 +10,7 @@ from Aspire_Common.llm_gateway import complete
 from . import config as cfg
 from .focus import profile
 from .needs import configure
+from .numerical import targets
 from .scenario import ASSUMPTIONS, CONSTRAINTS
 
 TOPICS = {
@@ -144,6 +145,7 @@ def interpret(s):
 async def plan(pool, state):
     s = state["scenario"]
     scope = configure(interpret(s), s)
+    scope["numeric_queries"] = targets(scope, s)
     template = ChatPromptTemplate.from_messages(
         [
             (

@@ -11,6 +11,7 @@ from . import ingestion, planning
 from .config import MIN_BODY_WORDS
 from .focus import body_of, qualifies, missing
 from . import needs
+from .numerical import searches
 
 
 class State(TypedDict, total=False):
@@ -183,6 +184,8 @@ async def retrieve(s):
         )
         if n == 1 and subqueries:
             query = subqueries[0]
+        if i == 0:
+            subqueries = searches(scope, n, subqueries)
         # Keep the final pass local. An intermediate wider search may
         # supply comparative context only if the user did not restrict it.
         wider = n == 1 and geo == "Pakistan" and not scope["hard_geography"] and i == 0
