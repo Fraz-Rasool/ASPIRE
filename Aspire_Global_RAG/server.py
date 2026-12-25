@@ -145,6 +145,11 @@ async def inspector():
     return FileResponse(Path(__file__).with_name("inspect.html"))
 
 
+@app.get("/simulation", include_in_schema=False)
+async def simulation_inspector():
+    return FileResponse(Path(__file__).resolve().parents[1] / "Aspire_Simulation" / "inspect.html")
+
+
 @app.get(PREFIX + "/example")
 async def example():
     return FileResponse(Path(__file__).with_name("examples") / "perfumes.json")

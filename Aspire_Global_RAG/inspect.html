@@ -34,13 +34,15 @@ small{color:#665e7a} summary{cursor:pointer;color:#45268e} #info{font-weight:600
 <p id="debatePolicy"></p>
 <button id="debate" disabled>Start debate</button>
 <p role="status" id="debateProgress"></p>
-<a id="debateLink" hidden>Open saved debate</a></article></section>
+<a id="debateLink" hidden>Open saved debate</a></article>
+<article><h2>Simulation</h2><a id="simulation" href="/simulation">Open simulation inspector</a></article></section>
 <section><nav><select aria-label="View" id="view"><option value="">Evidence</option><option value="ceo">CEO</option><option value="finance">Finance</option><option value="marketing">Marketing</option><option value="product">Product</option><option value="debate">Debate timeline</option><option value="trace">Trace and usage</option><option value="json">Full JSON</option></select><a id="raw" hidden>Open run JSON</a></nav>
 <p id="info" role="status">Load a saved run or start a scenario.</p><div id="report"></div></section></div></main>
 <script>
 const get=id=>document.getElementById(id), api='/api/global-rag/', pretty=x=>JSON.stringify(x,null,2);
 let output, analysis, tracking=0, debate, debateTracking=0;
 function clearDebate(){
+ get('simulation').href='/simulation';
  debateTracking++;
  debate=null;
  get('debate').disabled=true;
@@ -116,6 +118,7 @@ function showDebate(){
  if(result)expand('Full fusion result',result);
 }
 async function openDebate(id){
+ get('simulation').href='/simulation';
  const ticket=++debateTracking;
  const parent=analysis.id,base='/api/debate/runs';
  if(!id){
@@ -145,6 +148,7 @@ async function openDebate(id){
    get('debateProgress').textContent=row.status+' · Round '+row.round+' of '+row.policy.max_rounds+' · '+row.policy.mode+(row.error?' · '+row.error:'');
    const changed=debate?.id!==row.id||debate.status!==row.status||debate.events.length!==row.events.length;
    debate=row;
+   if(row.status==='complete')get('simulation').href='/simulation?debate='+encodeURIComponent(row.id);
    if(changed&&get('view').value==='debate')render();
    if(!['queued','running'].includes(row.status))break;
    await new Promise(resolve=>setTimeout(resolve,2000))
